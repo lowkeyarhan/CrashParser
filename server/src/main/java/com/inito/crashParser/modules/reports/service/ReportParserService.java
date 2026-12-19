@@ -1,6 +1,8 @@
-package com.inito.crashParser.modules.reports;
+package com.inito.crashParser.modules.reports.service;
 
 import org.springframework.stereotype.Service;
+
+import com.inito.crashParser.modules.reports.dto.ParsedCrashReportDTO;
 
 import java.io.IOException;
 import java.nio.file.Files;

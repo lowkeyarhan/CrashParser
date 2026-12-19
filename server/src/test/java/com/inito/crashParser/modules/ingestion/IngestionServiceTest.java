@@ -5,6 +5,11 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.inito.crashParser.modules.ingestion.model.ImportBatch;
+import com.inito.crashParser.modules.ingestion.model.ImportStatus;
+import com.inito.crashParser.modules.ingestion.service.IngestionService;
+import com.inito.crashParser.modules.ingestion.service.IngestionWorker;
+
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;

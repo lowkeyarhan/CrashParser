@@ -1,10 +1,14 @@
 package com.inito.crashParser.modules.ingestion;
 
+import com.inito.crashParser.modules.ingestion.model.ImportBatch;
+import com.inito.crashParser.modules.ingestion.model.ImportStatus;
+import com.inito.crashParser.modules.ingestion.service.IngestionWorker;
 import com.inito.crashParser.modules.reports.CrashReportRepository;
-import com.inito.crashParser.modules.reports.DeduplicationService;
-import com.inito.crashParser.modules.reports.ParsedCrashReportDTO;
-import com.inito.crashParser.modules.reports.ReportParserService;
-import com.inito.crashParser.modules.reports.ReportValidationService;
+import com.inito.crashParser.modules.reports.dto.ParsedCrashReportDTO;
+import com.inito.crashParser.modules.reports.service.DeduplicationService;
+import com.inito.crashParser.modules.reports.service.ReportParserService;
+import com.inito.crashParser.modules.reports.service.ReportValidationService;
+
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;

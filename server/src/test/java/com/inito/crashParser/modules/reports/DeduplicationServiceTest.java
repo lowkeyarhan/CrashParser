@@ -3,6 +3,8 @@ package com.inito.crashParser.modules.reports;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.inito.crashParser.modules.reports.service.DeduplicationService;
+
 import java.util.HashSet;
 import java.util.Set;
 

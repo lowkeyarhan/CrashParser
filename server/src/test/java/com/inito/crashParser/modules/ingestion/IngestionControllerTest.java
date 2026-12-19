@@ -6,6 +6,10 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.inito.crashParser.modules.ingestion.model.ImportBatch;
+import com.inito.crashParser.modules.ingestion.model.ImportStatus;
+import com.inito.crashParser.modules.ingestion.service.IngestionService;
+
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;

@@ -4,6 +4,9 @@ import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.inito.crashParser.modules.reports.dto.ParsedCrashReportDTO;
+import com.inito.crashParser.modules.reports.service.ReportValidationService;
+
 import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.*;

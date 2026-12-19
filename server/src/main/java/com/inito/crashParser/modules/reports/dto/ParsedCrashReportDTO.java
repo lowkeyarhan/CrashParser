@@ -1,4 +1,4 @@
-package com.inito.crashParser.modules.reports;
+package com.inito.crashParser.modules.reports.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

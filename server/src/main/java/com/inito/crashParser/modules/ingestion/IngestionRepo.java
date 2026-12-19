@@ -3,6 +3,8 @@ package com.inito.crashParser.modules.ingestion;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import com.inito.crashParser.modules.ingestion.model.ImportBatch;
+
 import java.util.List;
 import java.util.UUID;
 

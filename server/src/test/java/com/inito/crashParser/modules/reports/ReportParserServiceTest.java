@@ -3,6 +3,9 @@ package com.inito.crashParser.modules.reports;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import com.inito.crashParser.modules.reports.dto.ParsedCrashReportDTO;
+import com.inito.crashParser.modules.reports.service.ReportParserService;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;

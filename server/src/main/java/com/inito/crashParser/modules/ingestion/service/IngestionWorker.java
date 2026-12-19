@@ -1,10 +1,14 @@
-package com.inito.crashParser.modules.ingestion;
+package com.inito.crashParser.modules.ingestion.service;
 
-import com.inito.crashParser.modules.reports.DeduplicationService;
-import com.inito.crashParser.modules.reports.ParsedCrashReportDTO;
-import com.inito.crashParser.modules.reports.ReportParserService;
-import com.inito.crashParser.modules.reports.ReportProcessingResultDTO;
-import com.inito.crashParser.modules.reports.ReportValidationService;
+import com.inito.crashParser.modules.ingestion.IngestionRepo;
+import com.inito.crashParser.modules.ingestion.model.ImportBatch;
+import com.inito.crashParser.modules.ingestion.model.ImportStatus;
+import com.inito.crashParser.modules.reports.dto.ParsedCrashReportDTO;
+import com.inito.crashParser.modules.reports.dto.ReportProcessingResultDTO;
+import com.inito.crashParser.modules.reports.service.DeduplicationService;
+import com.inito.crashParser.modules.reports.service.ReportParserService;
+import com.inito.crashParser.modules.reports.service.ReportValidationService;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,7 +41,8 @@ public class IngestionWorker {
     @Autowired
     private DeduplicationService deduplicationService;
 
-    // Processes one queued batch in the background and marks it completed or failed.
+    // Processes one queued batch in the background and marks it completed or
+    // failed.
     @Async("importExecutor")
     public void process(UUID batchId) {
         Optional<ImportBatch> found = repo.findById(batchId);

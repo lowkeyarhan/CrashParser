@@ -1,4 +1,4 @@
-package com.inito.crashParser.modules.ingestion;
+package com.inito.crashParser.modules.ingestion.service;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -6,6 +6,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+
+import com.inito.crashParser.modules.ingestion.IngestionRepo;
+import com.inito.crashParser.modules.ingestion.model.ImportBatch;
+import com.inito.crashParser.modules.ingestion.model.ImportStatus;
 
 import java.io.IOException;
 import java.nio.file.Files;

@@ -1,4 +1,4 @@
-package com.inito.crashParser.modules.ingestion;
+package com.inito.crashParser.modules.ingestion.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

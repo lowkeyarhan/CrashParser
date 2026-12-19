@@ -1,11 +1,12 @@
 package com.inito.crashParser.modules.ingestion.dto;
 
-import com.inito.crashParser.modules.ingestion.ImportBatch;
-import com.inito.crashParser.modules.ingestion.ImportStatus;
 import lombok.Getter;
 
 import java.time.Instant;
 import java.util.UUID;
+
+import com.inito.crashParser.modules.ingestion.model.ImportBatch;
+import com.inito.crashParser.modules.ingestion.model.ImportStatus;
 
 @Getter
 public class ImportBatchResponse {

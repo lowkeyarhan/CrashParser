@@ -1,6 +1,6 @@
-package com.inito.crashParser.modules.reports;
+package com.inito.crashParser.modules.reports.model;
 
-import com.inito.crashParser.modules.ingestion.ImportBatch;
+import com.inito.crashParser.modules.ingestion.model.ImportBatch;
 import com.inito.crashParser.modules.issues.Issue;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

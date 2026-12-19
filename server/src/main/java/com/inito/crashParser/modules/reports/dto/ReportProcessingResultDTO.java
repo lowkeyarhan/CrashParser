@@ -1,4 +1,4 @@
-package com.inito.crashParser.modules.reports;
+package com.inito.crashParser.modules.reports.dto;
 
 import lombok.Getter;
 import lombok.Setter;

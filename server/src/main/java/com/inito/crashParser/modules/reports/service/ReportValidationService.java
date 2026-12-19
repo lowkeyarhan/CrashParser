@@ -1,8 +1,10 @@
-package com.inito.crashParser.modules.reports;
+package com.inito.crashParser.modules.reports.service;
 
 import jakarta.validation.Validator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import com.inito.crashParser.modules.reports.dto.ParsedCrashReportDTO;
 
 @Service
 public class ReportValidationService {

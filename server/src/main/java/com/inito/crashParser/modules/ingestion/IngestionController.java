@@ -1,6 +1,9 @@
 package com.inito.crashParser.modules.ingestion;
 
 import com.inito.crashParser.modules.ingestion.dto.ImportBatchResponse;
+import com.inito.crashParser.modules.ingestion.model.ImportBatch;
+import com.inito.crashParser.modules.ingestion.service.IngestionService;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
