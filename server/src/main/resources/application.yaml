@@ -1,3 +1,6 @@
 spring:
   application:
     name: crashParser
+
+app:
+  upload-dir: uploads

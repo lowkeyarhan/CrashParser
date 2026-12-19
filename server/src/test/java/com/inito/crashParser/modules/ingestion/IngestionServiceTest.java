@@ -1,0 +1,55 @@
+package com.inito.crashParser.modules.ingestion;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.mock.web.MockMultipartFile;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+class IngestionServiceTest {
+
+    @TempDir
+    Path uploadDir;
+
+    @Test
+    void uploadStoresFileCreatesQueuedBatchWithNextSequenceAndEnqueuesWorker() {
+        IngestionRepo repo = mock(IngestionRepo.class);
+        IngestionWorker worker = mock(IngestionWorker.class);
+        when(repo.findMaxSequenceNumber()).thenReturn(4L);
+        when(repo.saveAndFlush(any(ImportBatch.class))).thenAnswer(inv -> {
+            ImportBatch b = inv.getArgument(0);
+            b.setId(UUID.randomUUID());
+            return b;
+        });
+
+        IngestionService service = new IngestionService(repo, worker, uploadDir);
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "reports-week1.txt", "text/plain",
+                "=== report r_1 ===\n".getBytes(StandardCharsets.UTF_8));
+
+        ImportBatch batch = service.upload(file);
+
+        assertEquals(5L, batch.getSequenceNumber());
+        assertEquals(ImportStatus.QUEUED, batch.getStatus());
+        assertEquals("reports-week1.txt", batch.getFilename());
+        assertNotNull(batch.getUploadedAt());
+        assertTrue(Files.exists(Path.of(batch.getStoragePath())));
+        verify(worker).process(batch.getId());
+    }
+
+    @Test
+    void uploadRejectsEmptyFile() {
+        IngestionService service = new IngestionService(
+                mock(IngestionRepo.class), mock(IngestionWorker.class), uploadDir);
+
+        assertThrows(IllegalArgumentException.class, () -> service.upload(
+                new MockMultipartFile("file", "empty.txt", "text/plain", new byte[0])));
+    }
+}
