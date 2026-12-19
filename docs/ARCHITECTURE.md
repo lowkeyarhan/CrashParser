@@ -16,6 +16,10 @@ One Spring Boot app + PostgreSQL, organised as a modular monolith: **ingestion**
 
 - `importExecutor` — creates one-thread pool
 
+### `OpenApiConfig.java` — Swagger UI info
+
+- `crashParserOpenApi` — sets API title
+
 ## `modules/ingestion/`
 
 ### `IngestionController.java` — import HTTP endpoints

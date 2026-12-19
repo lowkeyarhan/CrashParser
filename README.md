@@ -61,9 +61,9 @@ See [the architecture and trade-offs](docs/ARCHITECTURE.md).
 
 ## Technology
 
-- Java 21 (see `java.version` in `server/pom.xml`).
+- Java 27 (see `java.version` in `server/pom.xml`).
 - Spring Boot and Maven.
-- Spring Web MVC, Spring Data JPA, Jakarta Validation.
+- Spring Web MVC, Spring Data JPA, Jakarta Validation, SpringDoc/Swagger UI.
 - PostgreSQL.
 - A single-thread Spring async executor for sequential imports.
 
@@ -73,7 +73,7 @@ No Redis, BullMQ, RabbitMQ or Kafka is required for the current scope. A single 
 
 ### Prerequisites
 
-- Java 21 JDK.
+- Java 27 JDK.
 - PostgreSQL.
 - A terminal with the Maven wrapper available.
 
@@ -98,7 +98,7 @@ cd server
 ./mvnw spring-boot:run
 ```
 
-The API uses the default Spring Boot port, `8080`.
+The API uses the default Spring Boot port, `8080`. Interactive API documentation (Swagger UI) is available at `http://localhost:8080/swagger-ui.html` once the server is running.
 
 ### Upload a file
 
@@ -129,4 +129,4 @@ Import the weekly files **in chronological order**. The single-thread worker ser
 
 AI coding assistants were used during development, under human direction and review: ChatGPT for planning, architecture discussion and documentation drafting, and OpenCode (Muse) for implementation and testing. Grouping decisions and trade-offs are documented in [DESIGN.md](DESIGN.md).
 
-**Development OS:** macOS 27.3 (Apple Silicon/arm64), JDK 21.
+**Development OS:** macOS 27.3 (Apple Silicon/arm64), JDK 27.

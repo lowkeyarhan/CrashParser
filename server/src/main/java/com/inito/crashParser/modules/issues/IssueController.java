@@ -3,6 +3,8 @@ package com.inito.crashParser.modules.issues;
 import com.inito.crashParser.modules.issues.dto.IssueDetailDTO;
 import com.inito.crashParser.modules.issues.dto.IssueResponseDTO;
 import com.inito.crashParser.modules.issues.service.IssueService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,18 +20,21 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/issues")
+@Tag(name = "Issues", description = "Ranked issues and their reports")
 public class IssueController {
 
     @Autowired
     private IssueService issueService;
 
     // Returns ranked issues, optionally filtered by one status.
+    @Operation(summary = "List ranked issues, optional status filter")
     @GetMapping
     public List<IssueResponseDTO> list(@RequestParam(required = false) IssueStatus status) {
         return issueService.listIssues(status);
     }
 
     // Returns one issue's details and a page of its reports.
+    @Operation(summary = "Get issue detail with its reports")
     @GetMapping("/{id}")
     public IssueDetailDTO get(@PathVariable UUID id,
                               @RequestParam(defaultValue = "0") int page,

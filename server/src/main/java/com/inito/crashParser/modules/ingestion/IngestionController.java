@@ -4,6 +4,8 @@ import com.inito.crashParser.modules.ingestion.dto.ImportBatchResponse;
 import com.inito.crashParser.modules.ingestion.model.ImportBatch;
 import com.inito.crashParser.modules.ingestion.service.IngestionService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -24,12 +26,14 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/imports")
+@Tag(name = "Imports", description = "Upload files and check import batches")
 public class IngestionController {
 
     @Autowired
     private IngestionService service;
 
     // Accepts a .txt file upload and queues it for background processing.
+    @Operation(summary = "Upload a weekly .txt file (202 Accepted)")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ImportBatchResponse> upload(@RequestParam("file") MultipartFile file) {
         if (file.isEmpty()) {
@@ -46,6 +50,7 @@ public class IngestionController {
     }
 
     // Returns all import batches, newest first.
+    @Operation(summary = "List import batches, newest first")
     @GetMapping
     public List<ImportBatchResponse> list() {
         List<ImportBatchResponse> result = new ArrayList<>();
@@ -56,6 +61,7 @@ public class IngestionController {
     }
 
     // Returns one import batch by its id.
+    @Operation(summary = "Get one import batch by id")
     @GetMapping("/{id}")
     public ImportBatchResponse get(@PathVariable UUID id) {
         Optional<ImportBatch> found = service.getBatch(id);
