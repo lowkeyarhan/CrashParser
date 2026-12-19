@@ -5,6 +5,7 @@ import com.inito.crashParser.modules.reports.DeduplicationService;
 import com.inito.crashParser.modules.reports.ParsedCrashReportDTO;
 import com.inito.crashParser.modules.reports.ReportParserService;
 import com.inito.crashParser.modules.reports.ReportValidationService;
+import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -46,10 +47,14 @@ class IngestionWorkerTest {
         ReportParserService parser = mock(ReportParserService.class);
         when(parser.parse(any(Path.class))).thenReturn(List.of(valid, invalid, duplicateInFile, duplicateInDb));
 
+        ReportValidationService validation = new ReportValidationService();
+        ReflectionTestUtils.setField(validation, "validator",
+                Validation.buildDefaultValidatorFactory().getValidator());
+
         IngestionWorker worker = new IngestionWorker();
         ReflectionTestUtils.setField(worker, "repo", ingestionRepo);
         ReflectionTestUtils.setField(worker, "parserService", parser);
-        ReflectionTestUtils.setField(worker, "validationService", new ReportValidationService());
+        ReflectionTestUtils.setField(worker, "validationService", validation);
         ReflectionTestUtils.setField(worker, "deduplicationService", dedup);
 
         worker.process(batch.getId());

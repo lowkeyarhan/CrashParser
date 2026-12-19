@@ -1,33 +1,17 @@
 package com.inito.crashParser.modules.reports;
 
+import jakarta.validation.Validator;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
 public class ReportValidationService {
 
-    public boolean isValid(ParsedCrashReportDTO report) {
-        if (isBlank(report.getReportId())) {
-            return false;
-        }
-        if (report.getTimestamp() == null) {
-            return false;
-        }
-        if (isBlank(report.getRelease())) {
-            return false;
-        }
-        if (isBlank(report.getDevice())) {
-            return false;
-        }
-        if (report.getCrashed() == null) {
-            return false;
-        }
-        if (isBlank(report.getStackTrace())) {
-            return false;
-        }
-        return true;
-    }
+    @Autowired
+    private Validator validator;
 
-    private boolean isBlank(String value) {
-        return value == null || value.isBlank();
+    // Checks all validation annotations on the report; true if there are no violations.
+    public boolean isValid(ParsedCrashReportDTO report) {
+        return validator.validate(report).isEmpty();
     }
 }

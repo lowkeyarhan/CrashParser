@@ -11,6 +11,7 @@ public class DeduplicationService {
     @Autowired
     private CrashReportRepository repo;
 
+    // Checks if this report id was already processed, in this file or an earlier one.
     public boolean isDuplicate(String reportId, Set<String> seenInCurrentFile) {
         if (seenInCurrentFile.contains(reportId)) {
             return true;

@@ -12,6 +12,7 @@ import java.util.List;
 @Service
 public class ReportParserService {
 
+    // Reads the file and splits it into individual parsed reports.
     public List<ParsedCrashReportDTO> parse(Path filePath) throws IOException {
         List<String> lines = Files.readAllLines(filePath);
 
@@ -48,10 +49,12 @@ public class ReportParserService {
         return reports;
     }
 
+    // Copies the collected stack trace lines onto the report.
     private void finishReport(ParsedCrashReportDTO report, StringBuilder stackTrace) {
         report.setStackTrace(stackTrace.toString().trim());
     }
 
+    // Pulls the report id out of a header line like === report r_1 ===.
     private String extractReportId(String headerLine) {
         String line = headerLine.trim().replace("=", " ").trim();
         if (line.startsWith("report")) {
@@ -63,6 +66,7 @@ public class ReportParserService {
         return line.split("\\s+")[0];
     }
 
+    // Checks if a line is a metadata field (key: value) instead of stack trace.
     private boolean isFieldLine(String line) {
         if (line.startsWith(" ") || line.startsWith("\t")) {
             return false;
@@ -81,6 +85,7 @@ public class ReportParserService {
         return true;
     }
 
+    // Reads one metadata line and stores its value on the report.
     private void setField(ParsedCrashReportDTO report, String line) {
         int colonIndex = line.indexOf(':');
         String key = line.substring(0, colonIndex).trim();

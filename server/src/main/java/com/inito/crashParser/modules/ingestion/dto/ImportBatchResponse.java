@@ -23,6 +23,7 @@ public class ImportBatchResponse {
     private final Instant completedAt;
     private final String errorMessage;
 
+    // Copies the batch fields that are safe to send in an API response.
     public ImportBatchResponse(ImportBatch batch) {
         this.id = batch.getId();
         this.filename = batch.getFilename();

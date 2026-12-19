@@ -27,6 +27,7 @@ public class IngestionService {
     @Value("${app.upload-dir:uploads}")
     private Path uploadDir;
 
+    // Saves the uploaded file, creates a queued batch and starts the worker.
     public synchronized ImportBatch upload(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Uploaded file is empty");
@@ -42,6 +43,7 @@ public class IngestionService {
         return batch;
     }
 
+    // Writes the uploaded file into the upload folder and returns its path.
     private Path storeFile(MultipartFile file, String safeName) {
         Path stored = uploadDir.resolve(UUID.randomUUID() + "-" + safeName).toAbsolutePath();
 
@@ -54,6 +56,7 @@ public class IngestionService {
         return stored;
     }
 
+    // Creates and saves the ImportBatch row for this upload.
     private ImportBatch createQueuedBatch(String safeName, Path storedFile) {
         ImportBatch batch = new ImportBatch();
         batch.setFilename(safeName);
@@ -64,6 +67,7 @@ public class IngestionService {
         return repo.saveAndFlush(batch);
     }
 
+    // Returns only the plain file name from the upload, without any folder path.
     private String safeFileName(MultipartFile file) {
         String original = file.getOriginalFilename() == null ? "upload.txt" : file.getOriginalFilename();
         return Path.of(original).getFileName().toString();

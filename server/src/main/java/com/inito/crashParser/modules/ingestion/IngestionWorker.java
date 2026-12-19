@@ -37,6 +37,7 @@ public class IngestionWorker {
     @Autowired
     private DeduplicationService deduplicationService;
 
+    // Processes one queued batch in the background and marks it completed or failed.
     @Async("importExecutor")
     public void process(UUID batchId) {
         Optional<ImportBatch> found = repo.findById(batchId);
@@ -68,6 +69,7 @@ public class IngestionWorker {
         repo.save(batch);
     }
 
+    // Parses, validates and de-duplicates the reports in one uploaded file.
     private ReportProcessingResultDTO processReports(ImportBatch batch) throws IOException {
         List<ParsedCrashReportDTO> parsedReports = parserService.parse(Path.of(batch.getStoragePath()));
 

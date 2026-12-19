@@ -1,6 +1,8 @@
 package com.inito.crashParser.modules.reports;
 
+import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
 
@@ -8,7 +10,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ReportValidationServiceTest {
 
-    private final ReportValidationService service = new ReportValidationService();
+    private final ReportValidationService service = validationService();
+
+    private ReportValidationService validationService() {
+        ReportValidationService validationService = new ReportValidationService();
+        ReflectionTestUtils.setField(validationService, "validator",
+                Validation.buildDefaultValidatorFactory().getValidator());
+        return validationService;
+    }
 
     @Test
     void acceptsCrashedNoWithoutUser() {
