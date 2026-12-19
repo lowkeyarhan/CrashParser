@@ -1,15 +1,23 @@
 package com.inito.crashParser.modules.ingestion;
 
+import com.inito.crashParser.modules.reports.DeduplicationService;
+import com.inito.crashParser.modules.reports.ParsedCrashReportDTO;
+import com.inito.crashParser.modules.reports.ReportParserService;
+import com.inito.crashParser.modules.reports.ReportProcessingResultDTO;
+import com.inito.crashParser.modules.reports.ReportValidationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
-import java.nio.file.Files;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Component
@@ -19,6 +27,15 @@ public class IngestionWorker {
 
     @Autowired
     private IngestionRepo repo;
+
+    @Autowired
+    private ReportParserService parserService;
+
+    @Autowired
+    private ReportValidationService validationService;
+
+    @Autowired
+    private DeduplicationService deduplicationService;
 
     @Async("importExecutor")
     public void process(UUID batchId) {
@@ -35,7 +52,11 @@ public class IngestionWorker {
         log.info("Processing import #{} ({})", batch.getSequenceNumber(), batch.getFilename());
 
         try {
-            processReports(batch);
+            ReportProcessingResultDTO result = processReports(batch);
+            batch.setTotalReports(result.getTotalReports());
+            batch.setAddedReports(result.getValidReportsCount());
+            batch.setDuplicateReports(result.getDuplicateReports());
+            batch.setInvalidReports(result.getInvalidReports());
             batch.setStatus(ImportStatus.COMPLETED);
         } catch (Exception e) {
             log.error("Import #{} failed", batch.getSequenceNumber(), e);
@@ -47,10 +68,25 @@ public class IngestionWorker {
         repo.save(batch);
     }
 
-    private void processReports(ImportBatch batch) {
-        Path path = Path.of(batch.getStoragePath());
-        if (!Files.isRegularFile(path)) {
-            throw new IllegalStateException("Uploaded file not found: " + path);
+    private ReportProcessingResultDTO processReports(ImportBatch batch) throws IOException {
+        List<ParsedCrashReportDTO> parsedReports = parserService.parse(Path.of(batch.getStoragePath()));
+
+        ReportProcessingResultDTO result = new ReportProcessingResultDTO();
+        result.setTotalReports(parsedReports.size());
+
+        Set<String> seenInCurrentFile = new HashSet<>();
+        for (ParsedCrashReportDTO report : parsedReports) {
+            if (!validationService.isValid(report)) {
+                result.setInvalidReports(result.getInvalidReports() + 1);
+            } else if (deduplicationService.isDuplicate(report.getReportId(), seenInCurrentFile)) {
+                result.setDuplicateReports(result.getDuplicateReports() + 1);
+            } else {
+                seenInCurrentFile.add(report.getReportId());
+                result.getValidReports().add(report);
+            }
         }
+
+        result.setValidReportsCount(result.getValidReports().size());
+        return result;
     }
 }
