@@ -4,6 +4,7 @@ import com.inito.crashParser.modules.ingestion.IngestionRepo;
 import com.inito.crashParser.modules.ingestion.model.ImportBatch;
 import com.inito.crashParser.modules.ingestion.model.ImportStatus;
 import com.inito.crashParser.modules.issues.service.IssueGroupingService;
+import com.inito.crashParser.modules.issues.service.IssueStatusService;
 import com.inito.crashParser.modules.reports.dto.ParsedCrashReportDTO;
 import com.inito.crashParser.modules.reports.dto.ReportProcessingResultDTO;
 import com.inito.crashParser.modules.reports.service.DeduplicationService;
@@ -45,6 +46,9 @@ public class IngestionWorker {
     @Autowired
     private IssueGroupingService groupingService;
 
+    @Autowired
+    private IssueStatusService statusService;
+
     // Processes one queued batch in the background and marks it completed or
     // failed.
     @Async("importExecutor")
@@ -61,12 +65,15 @@ public class IngestionWorker {
         repo.save(batch);
         log.info("Processing import #{} ({})", batch.getSequenceNumber(), batch.getFilename());
 
+        ReportProcessingResultDTO result = new ReportProcessingResultDTO();
         try {
-            ReportProcessingResultDTO result = processReports(batch);
-            batch.setTotalReports(result.getTotalReports());
-            batch.setAddedReports(result.getValidReportsCount());
-            batch.setDuplicateReports(result.getDuplicateReports());
-            batch.setInvalidReports(result.getInvalidReports());
+            processReports(batch, result);
+
+            Optional<ImportBatch> previous = repo.findTopByStatusAndSequenceNumberLessThanOrderBySequenceNumberDesc(
+                    ImportStatus.COMPLETED, batch.getSequenceNumber());
+            Long previousSequence = previous.isPresent() ? previous.get().getSequenceNumber() : null;
+            statusService.updateAllStatuses(batch, previousSequence);
+
             batch.setStatus(ImportStatus.COMPLETED);
         } catch (Exception e) {
             log.error("Import #{} failed", batch.getSequenceNumber(), e);
@@ -74,15 +81,18 @@ public class IngestionWorker {
             batch.setErrorMessage(e.toString());
         }
 
+        batch.setTotalReports(result.getTotalReports());
+        batch.setAddedReports(result.getValidReportsCount());
+        batch.setDuplicateReports(result.getDuplicateReports());
+        batch.setInvalidReports(result.getInvalidReports());
         batch.setCompletedAt(Instant.now());
         repo.save(batch);
     }
 
     // Parses, validates and de-duplicates the reports in one uploaded file.
-    private ReportProcessingResultDTO processReports(ImportBatch batch) throws IOException {
+    private void processReports(ImportBatch batch, ReportProcessingResultDTO result) throws IOException {
         List<ParsedCrashReportDTO> parsedReports = parserService.parse(Path.of(batch.getStoragePath()));
 
-        ReportProcessingResultDTO result = new ReportProcessingResultDTO();
         result.setTotalReports(parsedReports.size());
 
         Set<String> seenInCurrentFile = new HashSet<>();
@@ -94,11 +104,9 @@ public class IngestionWorker {
             } else {
                 seenInCurrentFile.add(report.getReportId());
                 result.getValidReports().add(report);
+                result.setValidReportsCount(result.getValidReports().size());
                 groupingService.group(report, batch);
             }
         }
-
-        result.setValidReportsCount(result.getValidReports().size());
-        return result;
     }
 }

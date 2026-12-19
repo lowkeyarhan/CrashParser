@@ -4,8 +4,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import com.inito.crashParser.modules.ingestion.model.ImportBatch;
+import com.inito.crashParser.modules.ingestion.model.ImportStatus;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface IngestionRepo extends JpaRepository<ImportBatch, UUID> {
@@ -16,4 +18,11 @@ public interface IngestionRepo extends JpaRepository<ImportBatch, UUID> {
 
     // Returns all batches ordered by sequence number, newest first.
     List<ImportBatch> findAllByOrderBySequenceNumberDesc();
+
+    // Returns the most recent batch with the given status, if there is one.
+    Optional<ImportBatch> findTopByStatusOrderBySequenceNumberDesc(ImportStatus status);
+
+    // Returns the latest completed batch before the given sequence number.
+    Optional<ImportBatch> findTopByStatusAndSequenceNumberLessThanOrderBySequenceNumberDesc(ImportStatus status,
+            long sequenceNumber);
 }
