@@ -1,14 +1,13 @@
 package com.inito.crashParser.modules.ingestion;
 
+import com.inito.crashParser.modules.ingestion.model.ImportBatch;
+import com.inito.crashParser.modules.ingestion.model.ImportStatus;
+import com.inito.crashParser.modules.ingestion.service.IngestionService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
-
-import com.inito.crashParser.modules.ingestion.model.ImportBatch;
-import com.inito.crashParser.modules.ingestion.model.ImportStatus;
-import com.inito.crashParser.modules.ingestion.service.IngestionService;
 
 import java.util.List;
 import java.util.Optional;
@@ -30,7 +29,7 @@ class IngestionControllerTest {
         batch.setStatus(ImportStatus.QUEUED);
         when(service.upload(any())).thenReturn(batch);
 
-        IngestionController controller = controllerWith(service, mock(IngestionRepo.class));
+        IngestionController controller = controllerWith(service);
         var response = controller.upload(new MockMultipartFile(
                 "file", "week1.txt", "text/plain", "data".getBytes()));
 
@@ -41,7 +40,7 @@ class IngestionControllerTest {
 
     @Test
     void uploadRejectsNonTxtFile() {
-        IngestionController controller = controllerWith(mock(IngestionService.class), mock(IngestionRepo.class));
+        IngestionController controller = controllerWith(mock(IngestionService.class));
 
         var ex = assertThrows(ResponseStatusException.class, () -> controller.upload(
                 new MockMultipartFile("file", "week1.csv", "text/csv", "data".getBytes())));
@@ -50,33 +49,32 @@ class IngestionControllerTest {
 
     @Test
     void getReturns404ForUnknownId() {
-        IngestionRepo repo = mock(IngestionRepo.class);
-        when(repo.findById(any())).thenReturn(Optional.empty());
+        IngestionService service = mock(IngestionService.class);
+        when(service.getBatch(any())).thenReturn(Optional.empty());
 
-        IngestionController controller = controllerWith(mock(IngestionService.class), repo);
+        IngestionController controller = controllerWith(service);
         var ex = assertThrows(ResponseStatusException.class, () -> controller.get(UUID.randomUUID()));
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
     @Test
-    void listMapsRepoResults() {
-        IngestionRepo repo = mock(IngestionRepo.class);
+    void listMapsServiceResults() {
+        IngestionService service = mock(IngestionService.class);
         ImportBatch batch = new ImportBatch();
         batch.setId(UUID.randomUUID());
         batch.setSequenceNumber(3);
-        when(repo.findAllByOrderBySequenceNumberDesc()).thenReturn(List.of(batch));
+        when(service.listBatches()).thenReturn(List.of(batch));
 
-        IngestionController controller = controllerWith(mock(IngestionService.class), repo);
+        IngestionController controller = controllerWith(service);
         var result = controller.list();
 
         assertEquals(1, result.size());
         assertEquals(3L, result.get(0).getSequenceNumber());
     }
 
-    private IngestionController controllerWith(IngestionService service, IngestionRepo repo) {
+    private IngestionController controllerWith(IngestionService service) {
         IngestionController controller = new IngestionController();
         ReflectionTestUtils.setField(controller, "service", service);
-        ReflectionTestUtils.setField(controller, "repo", repo);
         return controller;
     }
 }

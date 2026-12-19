@@ -9,6 +9,8 @@ import com.inito.crashParser.modules.ingestion.model.ImportBatch;
 import com.inito.crashParser.modules.ingestion.model.ImportStatus;
 import com.inito.crashParser.modules.ingestion.service.IngestionService;
 import com.inito.crashParser.modules.ingestion.service.IngestionWorker;
+import com.inito.crashParser.modules.issues.IssueRepository;
+import com.inito.crashParser.modules.reports.CrashReportRepository;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -51,6 +53,29 @@ class IngestionServiceTest {
         assertNotNull(batch.getUploadedAt());
         assertTrue(Files.exists(Path.of(batch.getStoragePath())));
         verify(worker).process(batch.getId());
+    }
+
+    @Test
+    void resetDeletesFilesAndAllRows() throws Exception {
+        Path stored = uploadDir.resolve("week1.txt");
+        Files.writeString(stored, "data");
+
+        IngestionRepo repo = mock(IngestionRepo.class);
+        CrashReportRepository crashRepo = mock(CrashReportRepository.class);
+        IssueRepository issueRepo = mock(IssueRepository.class);
+
+        IngestionService service = new IngestionService();
+        ReflectionTestUtils.setField(service, "repo", repo);
+        ReflectionTestUtils.setField(service, "crashReportRepo", crashRepo);
+        ReflectionTestUtils.setField(service, "issueRepo", issueRepo);
+        ReflectionTestUtils.setField(service, "uploadDir", uploadDir);
+
+        service.reset();
+
+        assertFalse(Files.exists(stored));
+        verify(crashRepo).deleteAll();
+        verify(issueRepo).deleteAll();
+        verify(repo).deleteAll();
     }
 
     @Test

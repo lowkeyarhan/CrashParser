@@ -6,11 +6,20 @@ import com.inito.crashParser.modules.issues.IssueRepository;
 import com.inito.crashParser.modules.issues.IssueStatus;
 import com.inito.crashParser.modules.reports.CrashReportRepository;
 import com.inito.crashParser.modules.reports.dto.ParsedCrashReportDTO;
+import com.inito.crashParser.modules.issues.dto.CrashReportResponseDTO;
+import com.inito.crashParser.modules.issues.dto.IssueDetailDTO;
+import com.inito.crashParser.modules.issues.dto.IssueResponseDTO;
 import com.inito.crashParser.modules.reports.model.CrashReport;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class IssueService {
@@ -20,6 +29,9 @@ public class IssueService {
 
     @Autowired
     private CrashReportRepository crashReportRepo;
+
+    @Autowired
+    private IssuePriorityService priorityService;
 
     // Creates a brand new issue for a report that matched nothing.
     public Issue createIssue(ParsedCrashReportDTO report, String fingerprint, ImportBatch batch) {
@@ -68,6 +80,48 @@ public class IssueService {
         issue.setLastSeenBatchSequence(batch.getSequenceNumber());
         issue.setUpdatedAt(Instant.now());
         issueRepo.save(issue);
+    }
+
+    // Returns issues ranked by current impact, optionally filtered by one status.
+    public List<IssueResponseDTO> listIssues(IssueStatus status) {
+        List<Issue> issues = status == null ? issueRepo.findAll() : issueRepo.findByStatus(status);
+        priorityService.sortByCurrentImpact(issues);
+
+        long latestSequence = priorityService.currentBatchSequence();
+        List<IssueResponseDTO> result = new ArrayList<>();
+        for (Issue issue : issues) {
+            long affectedUsers = crashReportRepo.countDistinctUsersByIssueId(issue.getId());
+            long currentUsers = 0;
+            long currentReports = 0;
+            if (latestSequence > 0) {
+                currentUsers = crashReportRepo.countDistinctUsersInBatch(issue.getId(), latestSequence);
+                currentReports = crashReportRepo.countByIssue_IdAndImportBatch_SequenceNumber(issue.getId(), latestSequence);
+            }
+            result.add(new IssueResponseDTO(issue, affectedUsers, currentUsers, currentReports));
+        }
+        return result;
+    }
+
+    // Returns one issue's full detail with releases, example trace and a page of its reports.
+    public Optional<IssueDetailDTO> getIssueDetail(UUID issueId, int page, int size) {
+        Optional<Issue> found = issueRepo.findById(issueId);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        Issue issue = found.get();
+
+        Page<CrashReport> reportsPage = crashReportRepo.findByIssue_Id(issueId, PageRequest.of(page, size));
+        List<CrashReportResponseDTO> reports = new ArrayList<>();
+        for (CrashReport report : reportsPage.getContent()) {
+            reports.add(new CrashReportResponseDTO(report));
+        }
+
+        List<CrashReport> firstReports = crashReportRepo.findByIssue_IdOrderByTimestampAsc(issueId, PageRequest.of(0, 1));
+        String exampleStackTrace = firstReports.isEmpty() ? null : firstReports.get(0).getStackTrace();
+
+        long affectedUsers = crashReportRepo.countDistinctUsersByIssueId(issueId);
+        List<String> releases = crashReportRepo.findDistinctReleasesByIssueId(issueId);
+        return Optional.of(new IssueDetailDTO(issue, affectedUsers, releases, exampleStackTrace, reports));
     }
 
     // Builds a short readable title from the exception and message in a

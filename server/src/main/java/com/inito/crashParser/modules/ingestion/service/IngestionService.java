@@ -10,11 +10,16 @@ import org.springframework.web.multipart.MultipartFile;
 import com.inito.crashParser.modules.ingestion.IngestionRepo;
 import com.inito.crashParser.modules.ingestion.model.ImportBatch;
 import com.inito.crashParser.modules.ingestion.model.ImportStatus;
+import com.inito.crashParser.modules.issues.IssueRepository;
+import com.inito.crashParser.modules.reports.CrashReportRepository;
 
 import java.io.IOException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -27,6 +32,12 @@ public class IngestionService {
 
     @Autowired
     private IngestionWorker worker;
+
+    @Autowired
+    private CrashReportRepository crashReportRepo;
+
+    @Autowired
+    private IssueRepository issueRepo;
 
     @Value("${app.upload-dir:uploads}")
     private Path uploadDir;
@@ -45,6 +56,38 @@ public class IngestionService {
                 batch.getFilename(), storedFile);
         worker.process(batch.getId());
         return batch;
+    }
+
+    // Returns all import batches, newest first.
+    public List<ImportBatch> listBatches() {
+        return repo.findAllByOrderBySequenceNumberDesc();
+    }
+
+    // Returns one import batch by id, or empty if it does not exist.
+    public Optional<ImportBatch> getBatch(UUID id) {
+        return repo.findById(id);
+    }
+
+    // Deletes all imported state so evaluation can start again from zero.
+    public void reset() {
+        deleteUploadedFiles();
+        crashReportRepo.deleteAll();
+        issueRepo.deleteAll();
+        repo.deleteAll();
+    }
+
+    // Deletes every file saved in the upload folder.
+    private void deleteUploadedFiles() {
+        if (!Files.exists(uploadDir)) {
+            return;
+        }
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(uploadDir)) {
+            for (Path file : stream) {
+                Files.deleteIfExists(file);
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to clear uploaded files", e);
+        }
     }
 
     // Writes the uploaded file into the upload folder and returns its path.

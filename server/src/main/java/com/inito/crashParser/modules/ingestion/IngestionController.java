@@ -29,9 +29,6 @@ public class IngestionController {
     @Autowired
     private IngestionService service;
 
-    @Autowired
-    private IngestionRepo repo;
-
     // Accepts a .txt file upload and queues it for background processing.
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ImportBatchResponse> upload(@RequestParam("file") MultipartFile file) {
@@ -52,7 +49,7 @@ public class IngestionController {
     @GetMapping
     public List<ImportBatchResponse> list() {
         List<ImportBatchResponse> result = new ArrayList<>();
-        for (ImportBatch batch : repo.findAllByOrderBySequenceNumberDesc()) {
+        for (ImportBatch batch : service.listBatches()) {
             result.add(new ImportBatchResponse(batch));
         }
         return result;
@@ -61,7 +58,7 @@ public class IngestionController {
     // Returns one import batch by its id.
     @GetMapping("/{id}")
     public ImportBatchResponse get(@PathVariable UUID id) {
-        Optional<ImportBatch> found = repo.findById(id);
+        Optional<ImportBatch> found = service.getBatch(id);
         if (found.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Import batch not found");
         }

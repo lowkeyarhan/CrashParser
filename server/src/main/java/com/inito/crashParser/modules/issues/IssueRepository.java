@@ -9,4 +9,7 @@ public interface IssueRepository extends JpaRepository<Issue, UUID> {
 
     // Finds issues whose stored fingerprint matches exactly.
     List<Issue> findByFingerprint(String fingerprint);
+
+    // Finds all issues with one status.
+    List<Issue> findByStatus(IssueStatus status);
 }
