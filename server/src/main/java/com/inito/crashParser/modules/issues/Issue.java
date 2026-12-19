@@ -19,11 +19,6 @@ import lombok.Setter;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * One underlying bug that many crash reports are grouped into.
- * Tracks cumulative counts, first/last sighting and lifecycle status across
- * imports.
- */
 @Getter
 @Setter
 @Entity

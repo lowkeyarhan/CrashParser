@@ -18,10 +18,6 @@ import lombok.Setter;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * One uploaded weekly file and its processing state.
- * Records per-file added/duplicate/invalid counts and any failure reason.
- */
 @Getter
 @Setter
 @Entity

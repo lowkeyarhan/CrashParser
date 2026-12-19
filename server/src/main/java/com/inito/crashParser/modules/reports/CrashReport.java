@@ -21,10 +21,6 @@ import lombok.Setter;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * A single accepted crash report belonging to one issue and one import batch.
- * Stores the report metadata, stack trace and normalised grouping fingerprint.
- */
 @Getter
 @Setter
 @Entity

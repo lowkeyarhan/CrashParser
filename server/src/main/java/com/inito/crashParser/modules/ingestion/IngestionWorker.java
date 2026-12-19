@@ -10,10 +10,6 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * Processes queued batches on a single background thread, in upload order.
- * Marks each batch PROCESSING, then COMPLETED or FAILED when done.
- */
 @Component
 public class IngestionWorker {
 
@@ -21,16 +17,10 @@ public class IngestionWorker {
 
     private final IngestionRepo repo;
 
-    // Spring injects the repository used to load and save batches.
-    // We never create it ourselves with "new".
     public IngestionWorker(IngestionRepo repo) {
         this.repo = repo;
     }
 
-    /**
-     * Runs one batch start to finish on the "importExecutor" thread.
-     * Failures are caught here so one bad file never blocks the queue.
-     */
     @Async("importExecutor")
     public void process(UUID batchId) {
         ImportBatch batch = repo.findById(batchId).orElse(null);
@@ -57,10 +47,6 @@ public class IngestionWorker {
         repo.save(batch);
     }
 
-    /**
-     * Checks the stored file exists before the parsing pipeline reads it.
-     * shortcut: parsing is the next stage; this only verifies the file is there.
-     */
     private void processReports(ImportBatch batch) {
         Path path = Path.of(batch.getStoragePath());
         if (!Files.isRegularFile(path)) {

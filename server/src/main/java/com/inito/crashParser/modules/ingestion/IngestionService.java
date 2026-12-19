@@ -12,10 +12,6 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * Accepts an uploaded file, saves it on disk and creates a QUEUED ImportBatch.
- * Hands the batch to IngestionWorker for background processing.
- */
 @Service
 public class IngestionService {
 
@@ -25,8 +21,6 @@ public class IngestionService {
     private final IngestionWorker worker;
     private final Path uploadDir;
 
-    // Spring injects the repo, worker and upload folder.
-    // We never create these ourselves with "new".
     public IngestionService(IngestionRepo repo, IngestionWorker worker,
             @Value("${app.upload-dir:uploads}") Path uploadDir) {
         this.repo = repo;
@@ -34,10 +28,6 @@ public class IngestionService {
         this.uploadDir = uploadDir;
     }
 
-    /**
-     * Saves the uploaded file and creates its ImportBatch as QUEUED.
-     * Synchronized so concurrent uploads never get the same sequence number.
-     */
     public synchronized ImportBatch upload(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Uploaded file is empty");
@@ -53,10 +43,6 @@ public class IngestionService {
         return batch;
     }
 
-    /**
-     * Writes the upload into uploadDir under a UUID-prefixed name.
-     * Returns the path where the file was saved.
-     */
     private Path storeFile(MultipartFile file, String safeName) {
         Path stored = uploadDir.resolve(UUID.randomUUID() + "-" + safeName).toAbsolutePath();
 
@@ -69,10 +55,6 @@ public class IngestionService {
         return stored;
     }
 
-    /**
-     * Builds the ImportBatch row with the next sequence number.
-     * Saves it immediately so it gets its database id.
-     */
     private ImportBatch createQueuedBatch(String safeName, Path storedFile) {
         ImportBatch batch = new ImportBatch();
         batch.setFilename(safeName);
@@ -83,10 +65,6 @@ public class IngestionService {
         return repo.saveAndFlush(batch);
     }
 
-    /**
-     * Returns only the plain file name, dropping any folder path.
-     * Falls back to "upload.txt" when the upload has no name.
-     */
     private String safeFileName(MultipartFile file) {
         String original = file.getOriginalFilename() == null ? "upload.txt" : file.getOriginalFilename();
         return Path.of(original).getFileName().toString();
