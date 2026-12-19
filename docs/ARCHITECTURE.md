@@ -1,201 +1,153 @@
 # Architecture
 
-CrashParser is one Spring Boot app backed by PostgreSQL, organised as a modular monolith with three modules: **ingestion** (upload + background processing), **reports** (parse/validate/deduplicate) and **issues** (fingerprint, group, rank).
+One Spring Boot app + PostgreSQL, organised as a modular monolith: **ingestion** (upload, queue, background processing), **reports** (parse, validate, deduplicate), **issues** (fingerprint, group, rank).
 
-**Flow:** upload `.txt` → save file + create `QUEUED` batch → single-thread worker → parse → validate → deduplicate → fingerprint → match or create issue → save report → update statuses → serve ranked issue APIs.
+**Flow:** upload → save + queue batch → worker → parse → validate → deduplicate → fingerprint/match → save report → update statuses → ranked APIs.
 
-## Files
+## `com.inito.crashParser/`
 
-| File | Purpose |
-|---|---|
-| `CrashParserApplication.java` | App entry point |
-| `application.yaml` | Upload folder config |
-| `pom.xml` | Build and dependencies |
-| `config/AsyncConfig.java` | Background thread pool |
-| `IngestionController.java` | Import HTTP endpoints |
-| `ResetController.java` | Reset HTTP endpoint |
-| `IngestionService.java` | Upload, listing, reset logic |
-| `IngestionWorker.java` | Background batch processing |
-| `IngestionRepo.java` | Batch database access |
-| `ImportBatch.java` | Uploaded file record |
-| `ImportStatus.java` | Batch status values |
-| `ImportBatchResponse.java` | Batch API response |
-| `CrashReportRepository.java` | Report database access |
-| `ParsedCrashReportDTO.java` | One parsed report |
-| `ReportProcessingResultDTO.java` | Processing counts holder |
-| `CrashReport.java` | Saved report record |
-| `ReportParserService.java` | Splits text reports |
-| `ReportValidationService.java` | Checks required fields |
-| `DeduplicationService.java` | Finds duplicate ids |
-| `Issue.java` | One bug record |
-| `IssueStatus.java` | Issue status values |
-| `IssueRepository.java` | Issue database access |
-| `IssueController.java` | Issue HTTP endpoints |
-| `IssueResponseDTO.java` | Issue list item |
-| `IssueDetailDTO.java` | Issue detail response |
-| `CrashReportResponseDTO.java` | Report API response |
-| `StackTraceFingerprintService.java` | Builds report fingerprints |
-| `IssueMatchingService.java` | Scores fingerprint similarity |
-| `IssueGroupingService.java` | Assigns reports to issues |
-| `IssueService.java` | Creates issues, queries issues |
-| `IssueStatusService.java` | Updates issue statuses |
-| `IssuePriorityService.java` | Ranks by current impact |
+### `CrashParserApplication.java` — app entry point
+- `main` — starts application
 
-## Functions
+## `config/`
 
-### IngestionService
+### `AsyncConfig.java` — background thread pool
+- `importExecutor` — creates one-thread pool
 
-| Function | Does |
-|---|---|
-| `upload` | Stores file, queues batch |
-| `listBatches` | Lists batches, newest first |
-| `getBatch` | Finds one batch |
-| `reset` | Deletes files and rows |
-| `deleteUploadedFiles` | Clears upload folder |
-| `storeFile` | Writes file to disk |
-| `createQueuedBatch` | Saves QUEUED batch row |
-| `safeFileName` | Strips folder path |
+## `modules/ingestion/`
 
-### IngestionWorker
+### `IngestionController.java` — import HTTP endpoints
+- `upload` — accepts `.txt`, returns 202
+- `list` — returns batch list
+- `get` — returns one batch
 
-| Function | Does |
-|---|---|
-| `process` | Runs batch, marks completed/failed |
-| `processReports` | Parses, validates, deduplicates, groups |
+### `IngestionRepo.java` — batch database access
+- `findMaxSequenceNumber` — highest sequence used
+- `findAllByOrderBySequenceNumberDesc` — all batches, newest first
+- `findTopByStatusOrderBySequenceNumberDesc` — latest batch by status
+- `findTopByStatusAndSequenceNumberLessThanOrderBySequenceNumberDesc` — previous completed batch
 
-### IngestionController / ResetController
+### `ResetController.java` — reset HTTP endpoint
+- `reset` — clears all state, 204
 
-| Function | Does |
-|---|---|
-| `upload` | Accepts `.txt`, returns 202 |
-| `list` | Returns batch list |
-| `get` | Returns one batch |
-| `reset` | Clears all state, 204 |
+### `dto/ImportBatchResponse.java` — batch API response
+- `ImportBatchResponse` — copies batch fields
 
-### IngestionRepo
+### `model/ImportBatch.java` — uploaded file record
 
-| Function | Does |
-|---|---|
-| `findMaxSequenceNumber` | Highest sequence used |
-| `findAllByOrderBySequenceNumberDesc` | All batches, newest first |
-| `findTopByStatusOrderBySequenceNumberDesc` | Latest batch by status |
-| `findTopByStatusAndSequenceNumberLessThanOrderBySequenceNumberDesc` | Previous completed batch |
+### `model/ImportStatus.java` — batch status values
 
-### ReportParserService
+### `service/IngestionService.java` — upload, listing, reset logic
+- `upload` — stores file, queues batch
+- `listBatches` — lists batches, newest first
+- `getBatch` — finds one batch
+- `reset` — deletes files and rows
+- `deleteUploadedFiles` — clears upload folder
+- `storeFile` — writes file to disk
+- `createQueuedBatch` — saves QUEUED batch row
+- `safeFileName` — strips folder path
 
-| Function | Does |
-|---|---|
-| `parse` | Splits file into reports |
-| `finishReport` | Attaches collected stack trace |
-| `extractReportId` | Reads id from header |
-| `isFieldLine` | Detects metadata lines |
-| `setField` | Stores one field value |
+### `service/IngestionWorker.java` — background batch processing
+- `process` — runs batch, marks completed/failed
+- `processReports` — parses, validates, deduplicates, groups
 
-### ReportValidationService
+## `modules/reports/`
 
-| Function | Does |
-|---|---|
-| `isValid` | Runs annotation checks |
+### `CrashReportRepository.java` — report database access
+- `existsByReportId` — checks id exists
+- `findByIssue_IdOrderByTimestampAsc` — issue reports, chronological
+- `existsByIssue_IdAndImportBatch_SequenceNumber` — issue present in batch
+- `countByIssue_IdAndImportBatch_SequenceNumber` — issue reports in batch
+- `countDistinctUsersInBatch` — distinct users in batch
+- `countDistinctUsersByIssueId` — distinct users overall
+- `findDistinctReleasesByIssueId` — issue's affected releases
+- `findByIssue_Id` — one page of reports
 
-### DeduplicationService
+### `dto/ParsedCrashReportDTO.java` — one parsed report
 
-| Function | Does |
-|---|---|
-| `isDuplicate` | Checks current file, database |
+### `dto/ReportProcessingResultDTO.java` — processing counts holder
 
-### CrashReportRepository
+### `model/CrashReport.java` — saved report record
 
-| Function | Does |
-|---|---|
-| `existsByReportId` | Checks id exists |
-| `findByIssue_IdOrderByTimestampAsc` | Issue reports, chronological |
-| `existsByIssue_IdAndImportBatch_SequenceNumber` | Issue present in batch |
-| `countByIssue_IdAndImportBatch_SequenceNumber` | Issue reports in batch |
-| `countDistinctUsersInBatch` | Distinct users in batch |
-| `countDistinctUsersByIssueId` | Distinct users overall |
-| `findDistinctReleasesByIssueId` | Issue's affected releases |
-| `findByIssue_Id` | One page of reports |
+### `service/DeduplicationService.java` — finds duplicate ids
+- `isDuplicate` — checks current file, database
 
-### StackTraceFingerprintService
+### `service/ReportParserService.java` — splits text reports
+- `parse` — splits file into reports
+- `finishReport` — attaches collected stack trace
+- `extractReportId` — reads id from header
+- `isFieldLine` — detects metadata lines
+- `setField` — stores one field value
 
-| Function | Does |
-|---|---|
-| `fingerprintFor` | Builds normalized fingerprint |
-| `extractFrame` | Strips file and line |
-| `exceptionType` | Simple exception name |
-| `exceptionMessage` | Normalized message text |
-| `normalizeMessage` | Lowercases, collapses numbers |
-| `isFrameworkFrame` | Detects framework frames |
-| `join` | Joins parts with separator |
+### `service/ReportValidationService.java` — checks required fields
+- `isValid` — runs annotation checks
 
-### IssueMatchingService
+## `modules/issues/`
 
-| Function | Does |
-|---|---|
-| `similarity` | Scores fingerprints 0–100 |
-| `isMatch` | Score reaches 70 |
-| `part` | Gets fingerprint segment |
-| `exceptionsMatch` | Shared exception check |
-| `messageSimilarity` | Message word overlap |
-| `frameSimilarity` | Frame overlap |
-| `overlapScore` | Common divided by total |
-| `wordsOf` | Splits into word set |
+### `Issue.java` — one bug record
 
-### IssueGroupingService
+### `IssueController.java` — issue HTTP endpoints
+- `list` — ranked issues, optional filter
+- `get` — one issue detail
 
-| Function | Does |
-|---|---|
-| `group` | Matches or creates issue |
-| `findMatchingIssue` | Exact, then best similarity |
+### `IssueRepository.java` — issue database access
+- `findByFingerprint` — exact fingerprint lookup
+- `findByStatus` — issues by status
 
-### IssueService
+### `IssueStatus.java` — issue status values
 
-| Function | Does |
-|---|---|
-| `createIssue` | Creates new issue |
-| `saveReport` | Saves linked report |
-| `updateIssueAfterReport` | Updates counts and times |
-| `listIssues` | Ranked issues, optional filter |
-| `getIssueDetail` | Detail with reports page |
-| `titleFor` | Builds readable title |
-| `part` | Gets fingerprint segment |
+### `dto/CrashReportResponseDTO.java` — report API response
+- `CrashReportResponseDTO` — copies report fields
 
-### IssueStatusService
+### `dto/IssueDetailDTO.java` — issue detail response
+- `IssueDetailDTO` — copies detail fields
 
-| Function | Does |
-|---|---|
-| `updateAllStatuses` | Updates every issue |
-| `statusFor` | Decides one status |
+### `dto/IssueResponseDTO.java` — issue list item
+- `IssueResponseDTO` — copies issue fields
 
-### IssuePriorityService
+### `service/IssueGroupingService.java` — assigns reports to issues
+- `group` — matches or creates issue
+- `findMatchingIssue` — exact, then best similarity
 
-| Function | Does |
-|---|---|
-| `currentBatchSequence` | Latest completed sequence |
-| `sortByCurrentImpact` | Sorts issues in place |
-| `comesFirst` | Compares two issues |
+### `service/IssueMatchingService.java` — scores fingerprint similarity
+- `similarity` — scores fingerprints 0–100
+- `isMatch` — score reaches 70
+- `part` — gets fingerprint segment
+- `exceptionsMatch` — shared exception check
+- `messageSimilarity` — message word overlap
+- `frameSimilarity` — frame overlap
+- `overlapScore` — common divided by total
+- `wordsOf` — splits into word set
 
-### IssueController
+### `service/IssuePriorityService.java` — ranks by current impact
+- `currentBatchSequence` — latest completed sequence
+- `sortByCurrentImpact` — sorts issues in place
+- `comesFirst` — compares two issues
 
-| Function | Does |
-|---|---|
-| `list` | Ranked issues, optional filter |
-| `get` | One issue detail |
+### `service/IssueService.java` — creates issues, queries issues
+- `createIssue` — creates new issue
+- `saveReport` — saves linked report
+- `updateIssueAfterReport` — updates counts and times
+- `listIssues` — ranked issues, optional filter
+- `getIssueDetail` — detail with reports page
+- `titleFor` — builds readable title
+- `part` — gets fingerprint segment
 
-### IssueRepository
+### `service/IssueStatusService.java` — updates issue statuses
+- `updateAllStatuses` — updates every issue
+- `statusFor` — decides one status
 
-| Function | Does |
-|---|---|
-| `findByFingerprint` | Exact fingerprint lookup |
-| `findByStatus` | Issues by status |
+### `service/StackTraceFingerprintService.java` — builds report fingerprints
+- `fingerprintFor` — builds normalized fingerprint
+- `extractFrame` — strips file and line
+- `exceptionType` — simple exception name
+- `exceptionMessage` — normalized message text
+- `normalizeMessage` — lowercases, collapses numbers
+- `isFrameworkFrame` — detects framework frames
+- `join` — joins parts with separator
 
-### Config / DTOs / App
+## Resources
 
-| Function | Does |
-|---|---|
-| `main` | Starts application |
-| `importExecutor` | Creates one-thread pool |
-| `ImportBatchResponse` | Copies batch fields |
-| `IssueResponseDTO` | Copies issue fields |
-| `IssueDetailDTO` | Copies detail fields |
-| `CrashReportResponseDTO` | Copies report fields |
+### `application.yaml` — upload folder config
+
+### `pom.xml` — build and dependencies
