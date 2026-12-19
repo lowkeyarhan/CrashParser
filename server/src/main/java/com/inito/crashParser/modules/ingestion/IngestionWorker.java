@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 @Component
@@ -23,11 +24,12 @@ public class IngestionWorker {
 
     @Async("importExecutor")
     public void process(UUID batchId) {
-        ImportBatch batch = repo.findById(batchId).orElse(null);
-        if (batch == null) {
+        Optional<ImportBatch> found = repo.findById(batchId);
+        if (found.isEmpty()) {
             log.warn("Import batch {} not found, nothing to process", batchId);
             return;
         }
+        ImportBatch batch = found.get();
 
         batch.setStatus(ImportStatus.PROCESSING);
         batch.setStartedAt(Instant.now());

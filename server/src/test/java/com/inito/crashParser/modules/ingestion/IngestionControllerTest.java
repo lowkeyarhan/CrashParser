@@ -30,8 +30,8 @@ class IngestionControllerTest {
                 "file", "week1.txt", "text/plain", "data".getBytes()));
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
-        assertEquals(batch.getId(), response.getBody().id());
-        assertEquals(ImportStatus.QUEUED, response.getBody().status());
+        assertEquals(batch.getId(), response.getBody().getId());
+        assertEquals(ImportStatus.QUEUED, response.getBody().getStatus());
     }
 
     @Test
@@ -63,8 +63,9 @@ class IngestionControllerTest {
         when(repo.findAllByOrderBySequenceNumberDesc()).thenReturn(List.of(batch));
 
         IngestionController controller = new IngestionController(mock(IngestionService.class), repo);
-        List<?> result = controller.list();
+        var result = controller.list();
 
         assertEquals(1, result.size());
+        assertEquals(3L, result.get(0).getSequenceNumber());
     }
 }

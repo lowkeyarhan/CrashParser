@@ -13,7 +13,9 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @RestController
@@ -33,26 +35,31 @@ public class IngestionController {
         if (file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Uploaded file is empty");
         }
+
         String filename = file.getOriginalFilename() == null ? "" : file.getOriginalFilename();
         if (!filename.toLowerCase().endsWith(".txt")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only .txt files are accepted");
         }
 
         ImportBatch batch = service.upload(file);
-        return ResponseEntity.status(HttpStatus.ACCEPTED).body(ImportBatchResponse.from(batch));
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(new ImportBatchResponse(batch));
     }
 
     @GetMapping
     public List<ImportBatchResponse> list() {
-        return repo.findAllByOrderBySequenceNumberDesc().stream()
-                .map(ImportBatchResponse::from)
-                .toList();
+        List<ImportBatchResponse> result = new ArrayList<>();
+        for (ImportBatch batch : repo.findAllByOrderBySequenceNumberDesc()) {
+            result.add(new ImportBatchResponse(batch));
+        }
+        return result;
     }
 
     @GetMapping("/{id}")
     public ImportBatchResponse get(@PathVariable UUID id) {
-        return repo.findById(id)
-                .map(ImportBatchResponse::from)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Import batch not found"));
+        Optional<ImportBatch> found = repo.findById(id);
+        if (found.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Import batch not found");
+        }
+        return new ImportBatchResponse(found.get());
     }
 }

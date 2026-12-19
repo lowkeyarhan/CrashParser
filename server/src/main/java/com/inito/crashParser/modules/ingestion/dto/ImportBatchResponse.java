@@ -2,37 +2,39 @@ package com.inito.crashParser.modules.ingestion.dto;
 
 import com.inito.crashParser.modules.ingestion.ImportBatch;
 import com.inito.crashParser.modules.ingestion.ImportStatus;
+import lombok.Getter;
 
 import java.time.Instant;
 import java.util.UUID;
 
-public record ImportBatchResponse(
-        UUID id,
-        String filename,
-        long sequenceNumber,
-        ImportStatus status,
-        int totalReports,
-        int addedReports,
-        int duplicateReports,
-        int invalidReports,
-        Instant uploadedAt,
-        Instant startedAt,
-        Instant completedAt,
-        String errorMessage) {
+@Getter
+public class ImportBatchResponse {
 
-    public static ImportBatchResponse from(ImportBatch batch) {
-        return new ImportBatchResponse(
-                batch.getId(),
-                batch.getFilename(),
-                batch.getSequenceNumber(),
-                batch.getStatus(),
-                batch.getTotalReports(),
-                batch.getAddedReports(),
-                batch.getDuplicateReports(),
-                batch.getInvalidReports(),
-                batch.getUploadedAt(),
-                batch.getStartedAt(),
-                batch.getCompletedAt(),
-                batch.getErrorMessage());
+    private final UUID id;
+    private final String filename;
+    private final long sequenceNumber;
+    private final ImportStatus status;
+    private final int totalReports;
+    private final int addedReports;
+    private final int duplicateReports;
+    private final int invalidReports;
+    private final Instant uploadedAt;
+    private final Instant startedAt;
+    private final Instant completedAt;
+    private final String errorMessage;
+
+    public ImportBatchResponse(ImportBatch batch) {
+        this.id = batch.getId();
+        this.filename = batch.getFilename();
+        this.sequenceNumber = batch.getSequenceNumber();
+        this.status = batch.getStatus();
+        this.totalReports = batch.getTotalReports();
+        this.addedReports = batch.getAddedReports();
+        this.duplicateReports = batch.getDuplicateReports();
+        this.invalidReports = batch.getInvalidReports();
+        this.uploadedAt = batch.getUploadedAt();
+        this.startedAt = batch.getStartedAt();
+        this.completedAt = batch.getCompletedAt();
+        this.errorMessage = batch.getErrorMessage();
     }
 }
