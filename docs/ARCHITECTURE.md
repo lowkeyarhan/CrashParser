@@ -1,164 +1,201 @@
-# Architecture and design trade-offs
+# Architecture
 
-## 1. Architecture choice: simple modular monolith
+CrashParser is one Spring Boot app backed by PostgreSQL, organised as a modular monolith with three modules: **ingestion** (upload + background processing), **reports** (parse/validate/deduplicate) and **issues** (fingerprint, group, rank).
 
-CrashParser is one Spring Boot application with one PostgreSQL database. It is organised by feature, not split into independently deployed services.
+**Flow:** upload `.txt` → save file + create `QUEUED` batch → single-thread worker → parse → validate → deduplicate → fingerprint → match or create issue → save report → update statuses → serve ranked issue APIs.
 
-```text
-com.inito.crashParser
-├── modules/
-│   ├── ingestion/     # Upload endpoint, ImportBatch, background worker
-│   ├── reports/       # CrashReport, parsing, validation, deduplication
-│   └── issues/        # Issue, fingerprinting, matching, lifecycle, ranking
-├── config/            # Async executor and application configuration
-└── exception/         # Shared API exception handling
-```
+## Files
 
-The current repository uses this general structure, although some classes currently sit in inconsistent subpackages. Keep it simple; standardise package placement when touching those files rather than introducing many layers.
-
-## 2. High-level components
-
-| Component | Responsibility |
+| File | Purpose |
 |---|---|
-| Ingestion controller | Accept upload and expose batch status/history. |
-| Ingestion service | Store file, create batch, allocate sequence and enqueue work. |
-| Ingestion worker | Process one batch in the background. |
-| Parser | Split text into report blocks and extract fields. |
-| Validator | Reject invalid reports. |
-| Deduplication service | Detect IDs accepted previously or earlier in the current file. |
-| Fingerprint service | Normalize exception data and application frames. |
-| Matching service | Compare an incoming report signature with known issue signatures. |
-| Grouping service | Assign each accepted report to an issue or create a new issue. |
-| Status service | Recalculate lifecycle after a complete batch. |
-| Priority service | Rank issues by current impact. |
-| Query/API layer | Return issue lists, issue details and import summaries. |
+| `CrashParserApplication.java` | App entry point |
+| `application.yaml` | Upload folder config |
+| `pom.xml` | Build and dependencies |
+| `config/AsyncConfig.java` | Background thread pool |
+| `IngestionController.java` | Import HTTP endpoints |
+| `ResetController.java` | Reset HTTP endpoint |
+| `IngestionService.java` | Upload, listing, reset logic |
+| `IngestionWorker.java` | Background batch processing |
+| `IngestionRepo.java` | Batch database access |
+| `ImportBatch.java` | Uploaded file record |
+| `ImportStatus.java` | Batch status values |
+| `ImportBatchResponse.java` | Batch API response |
+| `CrashReportRepository.java` | Report database access |
+| `ParsedCrashReportDTO.java` | One parsed report |
+| `ReportProcessingResultDTO.java` | Processing counts holder |
+| `CrashReport.java` | Saved report record |
+| `ReportParserService.java` | Splits text reports |
+| `ReportValidationService.java` | Checks required fields |
+| `DeduplicationService.java` | Finds duplicate ids |
+| `Issue.java` | One bug record |
+| `IssueStatus.java` | Issue status values |
+| `IssueRepository.java` | Issue database access |
+| `IssueController.java` | Issue HTTP endpoints |
+| `IssueResponseDTO.java` | Issue list item |
+| `IssueDetailDTO.java` | Issue detail response |
+| `CrashReportResponseDTO.java` | Report API response |
+| `StackTraceFingerprintService.java` | Builds report fingerprints |
+| `IssueMatchingService.java` | Scores fingerprint similarity |
+| `IssueGroupingService.java` | Assigns reports to issues |
+| `IssueService.java` | Creates issues, queries issues |
+| `IssueStatusService.java` | Updates issue statuses |
+| `IssuePriorityService.java` | Ranks by current impact |
 
-## 3. End-to-end data flow
+## Functions
 
-```mermaid
-flowchart TD
-    A[Upload weekly TXT] --> B[Save file and create ImportBatch]
-    B --> C[Single-thread background worker]
-    C --> D[Parse report blocks]
-    D --> E[Validate required fields]
-    E -->|Invalid| I[Increment invalid count]
-    E -->|Valid| F[Deduplicate report ID]
-    F -->|Duplicate| J[Increment duplicate count]
-    F -->|New report| G[Fingerprint and match issue]
-    G -->|Match| H[Associate with existing issue]
-    G -->|No match| K[Create stable issue ID]
-    H --> L[Persist CrashReport]
-    K --> L
-    L --> M[Update cumulative issue statistics]
-    I --> N[Finish batch summary]
-    J --> N
-    M --> N
-    N --> O[Recalculate all issue statuses]
-    O --> P[Mark batch completed]
-    P --> Q[Issue APIs and dashboard]
-```
+### IngestionService
 
-The actual worker currently invokes grouping inside the valid-report loop. Status calculation and query APIs have not yet been implemented.
+| Function | Does |
+|---|---|
+| `upload` | Stores file, queues batch |
+| `listBatches` | Lists batches, newest first |
+| `getBatch` | Finds one batch |
+| `reset` | Deletes files and rows |
+| `deleteUploadedFiles` | Clears upload folder |
+| `storeFile` | Writes file to disk |
+| `createQueuedBatch` | Saves QUEUED batch row |
+| `safeFileName` | Strips folder path |
 
-## 4. Data model
+### IngestionWorker
 
-Three core entities:
+| Function | Does |
+|---|---|
+| `process` | Runs batch, marks completed/failed |
+| `processReports` | Parses, validates, deduplicates, groups |
 
-### Issue
-One underlying bug. It has a stable UUID, readable title, status, cumulative report count, first/last occurrence timestamps, and the latest batch sequence in which it was seen. The current entity stores one primary fingerprint.
+### IngestionController / ResetController
 
-### CrashReport
-One individual accepted report. It contains the external report ID, timestamp, release, optional user ID, device, crashed flag, original stack trace, its normalized fingerprint, and foreign keys to Issue and ImportBatch.
+| Function | Does |
+|---|---|
+| `upload` | Accepts `.txt`, returns 202 |
+| `list` | Returns batch list |
+| `get` | Returns one batch |
+| `reset` | Clears all state, 204 |
 
-### ImportBatch
-One uploaded weekly file. It records filename, stored file path, sequence, processing status, timestamps, counters and any failure message.
+### IngestionRepo
 
-Relationships:
+| Function | Does |
+|---|---|
+| `findMaxSequenceNumber` | Highest sequence used |
+| `findAllByOrderBySequenceNumberDesc` | All batches, newest first |
+| `findTopByStatusOrderBySequenceNumberDesc` | Latest batch by status |
+| `findTopByStatusAndSequenceNumberLessThanOrderBySequenceNumberDesc` | Previous completed batch |
 
-- One Issue has many CrashReports.
-- One ImportBatch has many CrashReports.
-- Every accepted CrashReport belongs to one Issue and one ImportBatch.
+### ReportParserService
 
-Do not store redundant aggregates without a reason. Distinct affected users and releases can be queried from CrashReport rows. If performance later requires cached aggregates, update them transactionally and test reconciliation.
+| Function | Does |
+|---|---|
+| `parse` | Splits file into reports |
+| `finishReport` | Attaches collected stack trace |
+| `extractReportId` | Reads id from header |
+| `isFieldLine` | Detects metadata lines |
+| `setField` | Stores one field value |
 
-## 5. Asynchronous processing and ordering
+### ReportValidationService
 
-The upload request should only save the file, create the batch and enqueue the batch ID. The worker reads the stored file path; do not pass a request-scoped `MultipartFile` to a background thread.
+| Function | Does |
+|---|---|
+| `isValid` | Runs annotation checks |
 
-The current implementation uses Spring `@Async` with a one-thread `ThreadPoolTaskExecutor`. This is intentionally simpler than adding a broker. A single worker serializes jobs within one application process, which protects weekly lifecycle ordering.
+### DeduplicationService
 
-**Trade-off:** This is not a durable queue. If the application stops while jobs are queued, in-memory tasks can be lost and batches can remain `QUEUED` or `PROCESSING`. A startup recovery routine should safely requeue or mark abandoned batches. A durable broker is a later option, not an assignment prerequisite.
+| Function | Does |
+|---|---|
+| `isDuplicate` | Checks current file, database |
 
-Sequence allocation currently uses `max(sequenceNumber) + 1`. This is protected by a synchronized upload method only within one JVM. If multiple application instances are ever run, use a database sequence/locking strategy.
+### CrashReportRepository
 
-## 6. Grouping design
+| Function | Does |
+|---|---|
+| `existsByReportId` | Checks id exists |
+| `findByIssue_IdOrderByTimestampAsc` | Issue reports, chronological |
+| `existsByIssue_IdAndImportBatch_SequenceNumber` | Issue present in batch |
+| `countByIssue_IdAndImportBatch_SequenceNumber` | Issue reports in batch |
+| `countDistinctUsersInBatch` | Distinct users in batch |
+| `countDistinctUsersByIssueId` | Distinct users overall |
+| `findDistinctReleasesByIssueId` | Issue's affected releases |
+| `findByIssue_Id` | One page of reports |
 
-The first implementation creates a normalized fingerprint from:
-- Exception type(s), including causes.
-- Normalized exception message.
-- Ordered application stack frames with source line numbers removed.
+### StackTraceFingerprintService
 
-The matching service currently applies a weighted score:
-- Exception-type overlap: 40 points.
-- Message token Jaccard similarity: up to 20 points.
-- Frame-set Jaccard similarity: up to 40 points.
-- Match threshold: 70.
+| Function | Does |
+|---|---|
+| `fingerprintFor` | Builds normalized fingerprint |
+| `extractFrame` | Strips file and line |
+| `exceptionType` | Simple exception name |
+| `exceptionMessage` | Normalized message text |
+| `normalizeMessage` | Lowercases, collapses numbers |
+| `isFrameworkFrame` | Detects framework frames |
+| `join` | Joins parts with separator |
 
-Exact fingerprints match immediately.
+### IssueMatchingService
 
-This is a useful baseline, not a proven production algorithm. Important limitations:
-- Current issue lookup compares against only `Issue.fingerprint`, the first stored signature. Later report fingerprints are saved on CrashReport but are not searched as alternate signatures for the same issue.
-- Every fuzzy lookup scans every issue. Cost grows roughly with reports × issues.
-- Jaccard treats frame lists as sets, losing stack-frame order.
-- Exception short names discard package names and can collide.
-- Aggressive number normalization may merge messages whose numeric values are meaningful.
-- The current algorithm has not yet been demonstrated against the full labelled sample.
+| Function | Does |
+|---|---|
+| `similarity` | Scores fingerprints 0–100 |
+| `isMatch` | Score reaches 70 |
+| `part` | Gets fingerprint segment |
+| `exceptionsMatch` | Shared exception check |
+| `messageSimilarity` | Message word overlap |
+| `frameSimilarity` | Frame overlap |
+| `overlapScore` | Common divided by total |
+| `wordsOf` | Splits into word set |
 
-Recommended improvement: compare an incoming signature with multiple historical CrashReport fingerprints belonging to candidate issues, while preserving the Issue UUID. Add candidate filtering so not every report scans every issue. Tune weights/threshold using precision and recall on the labelled sample, and include tests for both false merges and missed matches.
+### IssueGroupingService
 
-## 7. Lifecycle semantics
+| Function | Does |
+|---|---|
+| `group` | Matches or creates issue |
+| `findMatchingIssue` | Exact, then best similarity |
 
-After the entire batch finishes, update every issue once:
+### IssueService
 
-- Present in current batch, never before → `NEW`.
-- Present in current and previous successfully completed batch → `ONGOING`.
-- Present now and in older batch(es), but not previous successful batch → `BACK`.
-- Not present now, but present historically → `QUIET`.
+| Function | Does |
+|---|---|
+| `createIssue` | Creates new issue |
+| `saveReport` | Saves linked report |
+| `updateIssueAfterReport` | Updates counts and times |
+| `listIssues` | Ranked issues, optional filter |
+| `getIssueDetail` | Detail with reports page |
+| `titleFor` | Builds readable title |
+| `part` | Gets fingerprint segment |
 
-Use the previous **successfully completed** batch, not simply sequence minus one. A failed import may leave a sequence gap. `QUIET` is not a resolved state.
+### IssueStatusService
 
-## 8. Prioritisation
+| Function | Does |
+|---|---|
+| `updateAllStatuses` | Updates every issue |
+| `statusFor` | Decides one status |
 
-The requirement is “issues hurting the most people right now.” A simple explainable first version:
+### IssuePriorityService
 
-1. Rank by distinct user IDs in the latest successfully processed batch (descending).
-2. Tie-break by report count in that batch (descending).
-3. Tie-break by most recent report timestamp (descending).
-4. Put quiet issues below issues with current reports.
+| Function | Does |
+|---|---|
+| `currentBatchSequence` | Latest completed sequence |
+| `sortByCurrentImpact` | Sorts issues in place |
+| `comesFirst` | Compares two issues |
 
-Keep lifetime counts visible, but do not use lifetime count alone for “right now” ranking. Document the exact formula and test it.
+### IssueController
 
-## 9. Main trade-offs
+| Function | Does |
+|---|---|
+| `list` | Ranked issues, optional filter |
+| `get` | One issue detail |
 
-| Decision | Why it fits this assignment | Cost / limitation |
-|---|---|---|
-| Modular monolith | Simple to run and review; clear feature ownership. | Less independent scaling than separate services, which is unnecessary here. |
-| PostgreSQL | Durable state, unique constraints, indexed lookups and relational links. | Requires a local database setup. |
-| Spring single-thread async executor | Keeps HTTP upload responsive and weekly imports ordered. | In-memory queue is not durable; only one batch runs at a time. |
-| Text parser | Matches the provided input format directly. | Must be defensive about malformed blocks and large files. |
-| Deterministic fingerprint + similarity | Explainable, testable and no model/API dependency. | Needs careful tuning; cannot always infer a renamed code path. |
-| Store raw stack trace per report | Supports detail views and future reprocessing. | Uses more database storage. |
-| Derive release/user aggregates from reports | Avoids stale duplicated counters. | Queries become more expensive as data grows. |
+### IssueRepository
 
-## 10. What happens at 1,000× volume?
+| Function | Does |
+|---|---|
+| `findByFingerprint` | Exact fingerprint lookup |
+| `findByStatus` | Issues by status |
 
-Likely first bottlenecks in the current design:
+### Config / DTOs / App
 
-1. **Memory:** `Files.readAllLines` loads the whole file; switch to streaming line-by-line parsing.
-2. **Matching CPU:** scanning every issue for every report is expensive; use fingerprint/token indexes to narrow candidates.
-3. **Database round trips:** one duplicate-existence query per report and per-report saves create many queries; batch lookups and carefully sized writes.
-4. **Transaction scope:** protect each report's Issue + CrashReport write atomically; use controlled batch/chunk boundaries so a partial batch is recoverable.
-5. **Single worker throughput:** one worker preserves order but limits throughput. Preserve ordering at the batch level if parallelism is introduced.
-6. **Local file storage:** it is tied to one machine; use shared/object storage if deploying multiple instances.
-
-Do not add distributed infrastructure until measurements show it is necessary.
+| Function | Does |
+|---|---|
+| `main` | Starts application |
+| `importExecutor` | Creates one-thread pool |
+| `ImportBatchResponse` | Copies batch fields |
+| `IssueResponseDTO` | Copies issue fields |
+| `IssueDetailDTO` | Copies detail fields |
+| `CrashReportResponseDTO` | Copies report fields |
