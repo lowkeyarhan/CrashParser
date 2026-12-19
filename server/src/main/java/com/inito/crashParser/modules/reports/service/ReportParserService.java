@@ -80,11 +80,11 @@ public class ReportParserService {
         String key = line.substring(0, colonIndex).trim();
         for (int i = 0; i < key.length(); i++) {
             char c = key.charAt(i);
-            if (!Character.isLetter(c) && c != '_') {
+            if (!Character.isLowerCase(c) && c != '_' && !Character.isDigit(c)) {
                 return false;
             }
         }
-        return true;
+        return !key.isEmpty() && Character.isLowerCase(key.charAt(0));
     }
 
     // Reads one metadata line and stores its value on the report.

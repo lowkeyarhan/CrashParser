@@ -64,4 +64,25 @@ class ReportParserServiceTest {
         assertEquals(Boolean.TRUE, second.getCrashed());
         assertTrue(second.getStackTrace().contains("NullPointerException"));
     }
+
+    @Test
+    void exceptionHeaderWithoutBlankLineStaysInStackTrace() throws Exception {
+        String content = """
+                === report r_9 ===
+                time: 2026-11-02T09:23:00Z
+                release: 4.1.0
+                device: Pixel 8
+                crashed: yes
+                CustomException: broken thing
+                    at com.example.Main.run(Main.kt:10)
+                """;
+        Path file = tempDir.resolve("week1.txt");
+        Files.writeString(file, content);
+
+        List<ParsedCrashReportDTO> reports = new ReportParserService().parse(file);
+
+        assertEquals(1, reports.size());
+        assertTrue(reports.get(0).getStackTrace().contains("CustomException: broken thing"));
+        assertTrue(reports.get(0).getStackTrace().contains("com.example.Main.run"));
+    }
 }

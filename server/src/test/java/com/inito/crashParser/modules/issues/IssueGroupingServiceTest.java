@@ -89,6 +89,39 @@ class IssueGroupingServiceTest {
         assertEquals(result.getId(), captor.getValue().getIssue().getId());
     }
 
+    @Test
+    void reportMatchingHistoricalFingerprintJoinsThatIssue() {
+        String pastTrace = "java.lang.IllegalArgumentException: Cannot round NaN value.\n    at com.example.MoodChart.drawAverage(MoodChart.kt:102)\n    at com.example.MoodChart.onDraw(MoodChart.kt:61)";
+        String newTrace = "java.lang.IllegalArgumentException: Cannot round NaN value.\n    at com.example.MoodChart.calculateAverage(MoodChart.kt:102)\n    at com.example.MoodChart.onDraw(MoodChart.kt:61)";
+
+        Issue existing = new Issue();
+        existing.setId(UUID.randomUUID());
+        existing.setFingerprint("NullPointerException|something else entirely|com.example.Other.run");
+        existing.setStatus(IssueStatus.ONGOING);
+        existing.setTotalReports(2);
+        existing.setFirstSeen(Instant.parse("2026-11-02T09:00:00Z"));
+        existing.setLastSeen(Instant.parse("2026-11-02T09:00:00Z"));
+        existing.setFirstSeenBatchSequence(1);
+        existing.setLastSeenBatchSequence(1);
+
+        CrashReport pastReport = new CrashReport();
+        pastReport.setFingerprint(fingerprintService.fingerprintFor(pastTrace));
+
+        IssueRepository issueRepo = mock(IssueRepository.class);
+        when(issueRepo.findByFingerprint(any(String.class))).thenReturn(List.of());
+        when(issueRepo.findAll()).thenReturn(List.of(existing));
+        when(issueRepo.save(any(Issue.class))).thenAnswer(inv -> inv.getArgument(0));
+        CrashReportRepository crashRepo = mock(CrashReportRepository.class);
+        when(crashRepo.save(any(CrashReport.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(crashRepo.findByIssue_IdOrderByTimestampAsc(existing.getId())).thenReturn(List.of(pastReport));
+
+        IssueGroupingService grouping = groupingWith(issueRepo, crashRepo);
+        Issue result = grouping.group(report("r_new", newTrace), batch(3));
+
+        assertEquals(existing.getId(), result.getId());
+        assertEquals(3, result.getTotalReports());
+    }
+
     private IssueGroupingService groupingWith(IssueRepository issueRepo, CrashReportRepository crashRepo) {
         IssueService issueService = new IssueService();
         ReflectionTestUtils.setField(issueService, "issueRepo", issueRepo);
@@ -99,6 +132,7 @@ class IssueGroupingServiceTest {
         ReflectionTestUtils.setField(grouping, "matchingService", new IssueMatchingService());
         ReflectionTestUtils.setField(grouping, "issueRepo", issueRepo);
         ReflectionTestUtils.setField(grouping, "issueService", issueService);
+        ReflectionTestUtils.setField(grouping, "crashReportRepo", crashRepo);
         return grouping;
     }
 
