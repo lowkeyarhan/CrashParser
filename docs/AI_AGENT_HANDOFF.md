@@ -42,15 +42,16 @@ The current main branch already contains:
 
 - `modules/ingestion`: `IngestionController`, `IngestionService`, `IngestionWorker`, `IngestionRepo`, batch model/status and response DTO.
 - `modules/reports`: parser, validator, deduplication, parsed-report/result DTOs, report entity and repository.
-- `modules/issues`: issue model/status/repository, grouping service, matching service, issue service and fingerprint service.
+- `modules/issues`: issue model/status/repository, grouping/matching/fingerprint/status/priority/issue services, issue controller and DTOs.
 - `config/AsyncConfig.java`: one-thread `importExecutor`.
-- Unit tests for ingestion, parsing, validation, deduplication, fingerprinting, matching and grouping.
+- Unit tests for ingestion, parsing, validation, deduplication, fingerprinting, matching, grouping, lifecycle, priority, issue APIs and reset (33 tests).
 
 Read [CURRENT_STATE_AUDIT.md](CURRENT_STATE_AUDIT.md) before making changes. The static audit found important gaps and edge cases. The code was not built or run during that audit.
 
 ## Agreed architecture
 
 Keep a simple modular monolith:
+
 - One Spring Boot app.
 - One PostgreSQL DB.
 - Feature packages: ingestion, reports, issues.
@@ -67,30 +68,34 @@ Do not break working upload/list/get import behavior.
 ## Highest-priority problems to solve
 
 ### P0: Complete required behavior
-1. Add issue status recalculation after the complete batch, for every issue.
-2. Add issue list and issue detail APIs returning DTOs, not JPA entities.
-3. Add priority ranking based on current-batch distinct users and report count; quiet issues must rank below currently active issues.
-4. Add reset that safely handles batch state and deletes dependent rows/files.
+
+1. DONE — issue status recalculation after the complete batch, for every issue (`IssueStatusService`).
+2. DONE — issue list and issue detail APIs returning DTOs, not JPA entities (`IssueController`).
+3. DONE — priority ranking based on current-batch distinct users and report count (`IssuePriorityService`); quiet issues rank below currently active issues.
+4. DONE — reset deletes dependent rows/files (`POST /api/reset`); reset while a batch is processing is not guarded.
 5. Add an evaluation harness for `labelled-sample.txt` reporting precision, recall and F1/confusion counts. Keep labels out of production grouping.
 
 ### P1: Fix grouping quality
-6. The current IssueGroupingService compares a report with each Issue's single `Issue.fingerprint`. But CrashReport also stores a fingerprint. Query historical report fingerprints and match against signatures already associated with an issue, while keeping the Issue UUID stable.
+
+6. DONE — IssueGroupingService also compares against every saved CrashReport fingerprint associated with an issue, keeping the Issue UUID stable.
 7. Avoid loading/scanning every issue for every report. Add candidate generation/indexes before detailed similarity.
 8. Preserve useful frame order information; current Jaccard set similarity discards order.
 9. Preserve fully qualified exception names if available; current code keeps only short names.
 10. Tune weights and thresholds using labelled data. Add both false-positive and false-negative tests.
 
 ### P1: Reliability and parser robustness
-11. Ensure issue save + report association + aggregate update are transactionally consistent per report or per safe chunk.
-12. Define failed-batch recovery semantics. Do not silently leave partial state or counters at zero.
+
+11. DONE — `@Transactional` on `IssueGroupingService.group` makes issue save + report association + aggregate update atomic per report.
+12. PARTIAL — per-report transactions commit independently and partial counters are saved on failure; no retry/recovery endpoint exists.
 13. Add startup recovery for stale QUEUED/PROCESSING batches, or document a safe operational policy.
-14. Improve parser: stream large files, strictly validate report headers, count malformed blocks, only recognise known metadata keys before stack trace, handle empty/orphan input, preserve exception header lines.
+14. PARTIAL — exception header lines are preserved (only lowercase `key:` lines count as metadata); streaming, strict header validation and empty/orphan handling remain.
 15. Batch-load existing report IDs to avoid one duplicate query per report.
 16. Add PostgreSQL integration tests. Static/unit tests alone do not prove transactional import correctness.
 
 ### P2: Operational/documentation cleanup
+
 17. Add Flyway migrations; use Hibernate schema validation after migration.
-18. Move repository access out of controllers and use constructor injection.
+18. Repository access moved out of `IngestionController` into `IngestionService` — DONE. Constructor injection was deliberately not adopted; the project uses `@Autowired` field injection by team preference.
 19. Standardise inconsistent package names/subpackages without introducing unnecessary abstractions.
 20. Add sensible upload size validation and upload-file retention/cleanup.
 21. Run the full weekly dataset and record the required demo.
@@ -111,6 +116,7 @@ Be careful: a failed sequence between two successful batches does not become P.
 ## Priority formula suggestion
 
 Keep the formula simple and documented. A reasonable initial ordering:
+
 1. Current-batch unique non-null users, descending.
 2. Current-batch report count, descending.
 3. Last current-batch report timestamp, descending.
@@ -121,6 +127,7 @@ Lifetime totals remain visible, but current impact determines ranking.
 ## Transaction and processing guidance
 
 A good initial strategy:
+
 - Keep parsing/validation outside DB transactions.
 - For each accepted report, perform issue match/create + CrashReport insert + issue aggregate update in one transaction boundary.
 - Recalculate statuses after the entire batch.

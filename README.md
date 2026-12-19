@@ -4,7 +4,7 @@ A small crash-analytics system that reads weekly mobile-app error reports, group
 
 **Plain-English explanation:** Imagine thousands of pieces of paper saying an app broke. CrashParser sorts those papers into folders so developers can see which actual bugs are causing the trouble.
 
-> **Project status:** Work in progress. File ingestion, report parsing/validation/deduplication, and an initial fingerprint-based grouping implementation are present. Issue lifecycle management, prioritisation, issue query APIs, reset, and full-dataset evaluation still need to be completed.
+> **Project status:** Backend implemented end to end (ingestion, parsing/validation/deduplication, fingerprint grouping, lifecycle statuses, priority ranking, issue APIs, reset). Still outstanding: measured precision/recall on `labelled-sample.txt`, a live PostgreSQL run, the demo recording, and form submission.
 
 ## Assignment
 
@@ -26,21 +26,21 @@ The report ID, timestamp, release, device, crashed flag, and a non-empty stack t
 
 ## Current implementation
 
-| Area | Current state |
-|---|---|
-| Upload `.txt` files | Implemented |
-| Persist import batches and local file paths | Implemented |
-| Single-thread asynchronous worker | Implemented |
-| Parse report blocks and multiline stack traces | Initial implementation present |
-| Validate required fields | Implemented |
-| Detect duplicates in current and earlier imports | Implemented |
-| Generate normalized stack-trace fingerprints | Initial implementation present |
-| Exact and fuzzy issue matching | Initial implementation present; needs accuracy improvements |
-| Update NEW / ONGOING / BACK / QUIET for every issue after each batch | Not implemented |
-| Current-impact priority ranking | Not implemented |
-| Issue list/detail APIs | Not implemented |
-| Reset imported state | Not implemented |
-| Evaluation against all 500 labelled reports and the four weekly files | Not yet evidenced in the repository |
+| Area                                                                  | Current state                                               |
+| --------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Upload `.txt` files                                                   | Implemented                                                 |
+| Persist import batches and local file paths                           | Implemented                                                 |
+| Single-thread asynchronous worker                                     | Implemented                                                 |
+| Parse report blocks and multiline stack traces                        | Implemented                                                 |
+| Validate required fields                                              | Implemented                                                 |
+| Detect duplicates in current and earlier imports                      | Implemented                                                 |
+| Generate normalized stack-trace fingerprints                          | Implemented                                                 |
+| Exact and fuzzy issue matching                                        | Initial implementation present; needs accuracy improvements |
+| Update NEW / ONGOING / BACK / QUIET for every issue after each batch  | Implemented                                                 |
+| Current-impact priority ranking                                       | Implemented                                                 |
+| Issue list/detail APIs                                                | Implemented                                                 |
+| Reset imported state                                                  | Implemented                                                 |
+| Evaluation against all 500 labelled reports and the four weekly files | Not yet evidenced in the repository                         |
 
 See [the current-state audit](docs/CURRENT_STATE_AUDIT.md) for concrete code-level findings and priorities.
 
@@ -61,7 +61,7 @@ See [the architecture and trade-offs](docs/ARCHITECTURE.md).
 
 ## Technology
 
-- Java (the current `pom.xml` sets `java.version` to **27**; align this with the JDK installed on the machine before building).
+- Java 21 (see `java.version` in `server/pom.xml`).
 - Spring Boot and Maven.
 - Spring Web MVC, Spring Data JPA, Jakarta Validation.
 - PostgreSQL.
@@ -73,7 +73,7 @@ No Redis, BullMQ, RabbitMQ or Kafka is required for the current scope. A single 
 
 ### Prerequisites
 
-- A JDK matching the `java.version` in `server/pom.xml`.
+- Java 21 JDK.
 - PostgreSQL.
 - A terminal with the Maven wrapper available.
 
@@ -125,21 +125,8 @@ Import the weekly files **in chronological order**. The single-thread worker ser
 - [AI coding-agent handoff](docs/AI_AGENT_HANDOFF.md)
 - [Design decisions for the Inito evaluation](DESIGN.md)
 
-## Submission checklist
-
-Before submitting, ensure that:
-
-- The README setup instructions work on a clean machine.
-- All four weekly files process in order without crashing.
-- The reset endpoint clears imported state and supports a fresh run.
-- Every issue has a stable ID, meaningful title, status, cumulative statistics, releases, first/last timestamps, example stack trace, and access to its reports.
-- Issues are ranked by current impact, not only lifetime totals.
-- Grouping is measured against `labelled-sample.txt`; report precision/recall and limitations honestly in `DESIGN.md`.
-- A short screen recording shows at least two consecutive weekly imports, their statuses, and one issue's details.
-- The public repository link is submitted through the required Google Form.
-
 ## AI assistance and development environment
 
-ChatGPT was used to help interpret the assignment, discuss the architecture and data model, review implementation choices, and draft project documentation. Update this section before submission to accurately describe any additional AI tools used for coding, debugging or testing.
+AI coding assistants were used during development, under human direction and review: ChatGPT for planning, architecture discussion and documentation drafting, and OpenCode (Muse) for implementation and testing. Grouping decisions and trade-offs are documented in [DESIGN.md](DESIGN.md).
 
-**Development OS:** macOS (record the exact macOS version used for the final tested build before submission).
+**Development OS:** macOS 27.3 (Apple Silicon/arm64), JDK 21.

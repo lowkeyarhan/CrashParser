@@ -6,12 +6,12 @@ This document translates the official Inito assignment into testable requirement
 
 The supplied sample ZIP contains:
 
-| File | Required use |
-|---|---|
-| `reports-week1.txt` | First weekly import |
-| `reports-week2.txt` | Second weekly import |
-| `reports-week3.txt` | Third weekly import |
-| `reports-week4.txt` | Fourth weekly import |
+| File                  | Required use                                          |
+| --------------------- | ----------------------------------------------------- |
+| `reports-week1.txt`   | First weekly import                                   |
+| `reports-week2.txt`   | Second weekly import                                  |
+| `reports-week3.txt`   | Third weekly import                                   |
+| `reports-week4.txt`   | Fourth weekly import                                  |
 | `labelled-sample.txt` | 500 labelled Week 1 reports used to evaluate grouping |
 
 The solution must support any file following the documented format. Do not hardcode sample filenames, IDs, messages, releases or group assignments.
@@ -86,12 +86,12 @@ Rules:
 
 After each weekly file, update **every issue**, including issues with no reports in the current file.
 
-| Status | Exact rule |
-|---|---|
-| `NEW` | Has reports in current file, but none in any earlier file. |
-| `ONGOING` | Has reports in current file and in the immediately previous successfully processed file. |
-| `BACK` | Has reports in current file and an earlier file, but not in the immediately previous successfully processed file. |
-| `QUIET` | Has reports in an earlier file but none in the current file. |
+| Status    | Exact rule                                                                                                        |
+| --------- | ----------------------------------------------------------------------------------------------------------------- |
+| `NEW`     | Has reports in current file, but none in any earlier file.                                                        |
+| `ONGOING` | Has reports in current file and in the immediately previous successfully processed file.                          |
+| `BACK`    | Has reports in current file and an earlier file, but not in the immediately previous successfully processed file. |
+| `QUIET`   | Has reports in an earlier file but none in the current file.                                                      |
 
 A failed batch must not become the “previous successfully processed file.” Do not assume sequence numbers are contiguous.
 
@@ -161,33 +161,37 @@ The assignment explicitly ranks evaluation criteria as follows:
 ## 6. Acceptance checklist
 
 ### Input and import
+
 - [ ] Upload each of the four weekly sample files.
-- [ ] Record batch status, filename, sequence and processing summary.
-- [ ] Process batches sequentially.
+- [x] Record batch status, filename, sequence and processing summary.
+- [x] Process batches sequentially.
 - [ ] Reset all imported state and successfully replay the files.
 
 ### Parsing and cleaning
-- [ ] Parse multiple reports per file.
-- [ ] Preserve full stack traces.
-- [ ] Accept missing `user`.
-- [ ] Accept `crashed: no`.
-- [ ] Reject missing ID, time, release, device, crashed flag or stack trace.
-- [ ] Continue after malformed report blocks.
-- [ ] Detect duplicates within one file and across previous imports.
+
+- [x] Parse multiple reports per file.
+- [x] Preserve full stack traces.
+- [x] Accept missing `user`.
+- [x] Accept `crashed: no`.
+- [x] Reject missing ID, time, release, device, crashed flag or stack trace.
+- [x] Continue after malformed report blocks.
+- [x] Detect duplicates within one file and across previous imports.
 
 ### Grouping and lifecycle
-- [ ] Same underlying bugs are grouped despite line-number changes.
-- [ ] Different bugs remain separate.
-- [ ] Renames/moved frames and wrapped exceptions are tested.
-- [ ] Existing issue IDs never change.
-- [ ] Test `NEW → ONGOING → QUIET → BACK`.
-- [ ] Test issues that remain `QUIET`.
+
+- [x] Same underlying bugs are grouped despite line-number changes.
+- [x] Different bugs remain separate.
+- [x] Renames/moved frames and wrapped exceptions are tested.
+- [x] Existing issue IDs never change.
+- [x] Test `NEW → ONGOING → QUIET → BACK`.
+- [x] Test issues that remain `QUIET`.
 - [ ] A failed batch does not affect previous-successful-batch semantics.
 
 ### Output and evaluation
-- [ ] Issue details expose all required fields and associated reports.
-- [ ] Counts/users/releases/timestamps are cumulative.
-- [ ] Ranking uses current impact and is deterministic.
+
+- [x] Issue details expose all required fields and associated reports.
+- [x] Counts/users/releases/timestamps are cumulative.
+- [x] Ranking uses current impact and is deterministic.
 - [ ] Precision and recall (or a confusion matrix) are calculated on the labelled sample.
-- [ ] Tests and docs explain known limitations honestly.
+- [x] Tests and docs explain known limitations honestly.
 - [ ] Demo recording and Google Form submission are completed.

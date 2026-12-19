@@ -10,13 +10,13 @@ The current implementation uses weights of 40% exception overlap, 20% message ov
 
 ## 2. How is impact measured?
 
-The ranking should reflect who is affected in the latest processed file, not only the issue's lifetime volume. Our initial formula sorts by distinct non-null users in the current batch, then current-batch report count, then last occurrence time. Quiet issues appear below active issues. Lifetime report/user totals remain visible as context.
+The ranking reflects who is affected in the latest processed file, not only the issue's lifetime volume. The implemented formula sorts by distinct non-null users in the latest completed batch, then report count in that batch, then last occurrence time. Quiet issues appear below active issues. Lifetime report/user totals remain visible as context.
 
 We rejected ranking only by lifetime report count because an old issue may have accumulated many reports but be quiet now. This formula is deterministic and easy for a reviewer to understand.
 
 ## 3. How does issue identity survive code moves or renames?
 
-An Issue receives a UUID when first created. That UUID is permanent and is never derived from the fingerprint. New reports are matched against the issue's stored signature history. Each accepted CrashReport stores the signature observed for that report, allowing later releases to add alternate signatures to the same issue. Matching can therefore use older signatures even if a method or class is renamed. If a code change is too large for reliable automatic matching, the system should prefer creating a separate issue over a confident but incorrect merge.
+An Issue receives a UUID when first created. That UUID is permanent and is never derived from the fingerprint. New reports are matched against the issue's stored signature history: each accepted CrashReport stores the signature observed for that report, and matching compares against all of an issue's past signatures, allowing later releases to add alternate signatures to the same issue. Matching can therefore use older signatures even if a method or class is renamed. If a code change is too large for reliable automatic matching, the system should prefer creating a separate issue over a confident but incorrect merge.
 
 ## 4. What breaks first at 1,000× volume?
 

@@ -42,12 +42,12 @@ The reports stay separate because each one contains useful evidence such as its 
 
 ## What do the four statuses mean?
 
-| Status | Plain meaning |
-|---|---|
-| `NEW` | This issue appeared in the current file and did not appear in an earlier processed file. |
+| Status    | Plain meaning                                                                                  |
+| --------- | ---------------------------------------------------------------------------------------------- |
+| `NEW`     | This issue appeared in the current file and did not appear in an earlier processed file.       |
 | `ONGOING` | It appeared in both the current file and the immediately previous successfully processed file. |
-| `BACK` | It appeared before, skipped the previous successfully processed file, and appeared again now. |
-| `QUIET` | It appeared in an earlier file but has no accepted reports in the current file. |
+| `BACK`    | It appeared before, skipped the previous successfully processed file, and appeared again now.  |
+| `QUIET`   | It appeared in an earlier file but has no accepted reports in the current file.                |
 
 **QUIET does not mean fixed.** It only means the latest imported file did not contain this issue.
 

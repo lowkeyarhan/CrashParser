@@ -7,30 +7,36 @@ One Spring Boot app + PostgreSQL, organised as a modular monolith: **ingestion**
 ## `com.inito.crashParser/`
 
 ### `CrashParserApplication.java` — app entry point
+
 - `main` — starts application
 
 ## `config/`
 
 ### `AsyncConfig.java` — background thread pool
+
 - `importExecutor` — creates one-thread pool
 
 ## `modules/ingestion/`
 
 ### `IngestionController.java` — import HTTP endpoints
+
 - `upload` — accepts `.txt`, returns 202
 - `list` — returns batch list
 - `get` — returns one batch
 
 ### `IngestionRepo.java` — batch database access
+
 - `findMaxSequenceNumber` — highest sequence used
 - `findAllByOrderBySequenceNumberDesc` — all batches, newest first
 - `findTopByStatusOrderBySequenceNumberDesc` — latest batch by status
 - `findTopByStatusAndSequenceNumberLessThanOrderBySequenceNumberDesc` — previous completed batch
 
 ### `ResetController.java` — reset HTTP endpoint
+
 - `reset` — clears all state, 204
 
 ### `dto/ImportBatchResponse.java` — batch API response
+
 - `ImportBatchResponse` — copies batch fields
 
 ### `model/ImportBatch.java` — uploaded file record
@@ -38,6 +44,7 @@ One Spring Boot app + PostgreSQL, organised as a modular monolith: **ingestion**
 ### `model/ImportStatus.java` — batch status values
 
 ### `service/IngestionService.java` — upload, listing, reset logic
+
 - `upload` — stores file, queues batch
 - `listBatches` — lists batches, newest first
 - `getBatch` — finds one batch
@@ -48,12 +55,14 @@ One Spring Boot app + PostgreSQL, organised as a modular monolith: **ingestion**
 - `safeFileName` — strips folder path
 
 ### `service/IngestionWorker.java` — background batch processing
+
 - `process` — runs batch, marks completed/failed
 - `processReports` — parses, validates, deduplicates, groups
 
 ## `modules/reports/`
 
 ### `CrashReportRepository.java` — report database access
+
 - `existsByReportId` — checks id exists
 - `findByIssue_IdOrderByTimestampAsc` — issue reports, chronological
 - `existsByIssue_IdAndImportBatch_SequenceNumber` — issue present in batch
@@ -70,9 +79,11 @@ One Spring Boot app + PostgreSQL, organised as a modular monolith: **ingestion**
 ### `model/CrashReport.java` — saved report record
 
 ### `service/DeduplicationService.java` — finds duplicate ids
+
 - `isDuplicate` — checks current file, database
 
 ### `service/ReportParserService.java` — splits text reports
+
 - `parse` — splits file into reports
 - `finishReport` — attaches collected stack trace
 - `extractReportId` — reads id from header
@@ -80,6 +91,7 @@ One Spring Boot app + PostgreSQL, organised as a modular monolith: **ingestion**
 - `setField` — stores one field value
 
 ### `service/ReportValidationService.java` — checks required fields
+
 - `isValid` — runs annotation checks
 
 ## `modules/issues/`
@@ -87,29 +99,36 @@ One Spring Boot app + PostgreSQL, organised as a modular monolith: **ingestion**
 ### `Issue.java` — one bug record
 
 ### `IssueController.java` — issue HTTP endpoints
+
 - `list` — ranked issues, optional filter
 - `get` — one issue detail
 
 ### `IssueRepository.java` — issue database access
+
 - `findByFingerprint` — exact fingerprint lookup
 - `findByStatus` — issues by status
 
 ### `IssueStatus.java` — issue status values
 
 ### `dto/CrashReportResponseDTO.java` — report API response
+
 - `CrashReportResponseDTO` — copies report fields
 
 ### `dto/IssueDetailDTO.java` — issue detail response
+
 - `IssueDetailDTO` — copies detail fields
 
 ### `dto/IssueResponseDTO.java` — issue list item
+
 - `IssueResponseDTO` — copies issue fields
 
 ### `service/IssueGroupingService.java` — assigns reports to issues
+
 - `group` — matches or creates issue
 - `findMatchingIssue` — exact, then best similarity
 
 ### `service/IssueMatchingService.java` — scores fingerprint similarity
+
 - `similarity` — scores fingerprints 0–100
 - `isMatch` — score reaches 70
 - `part` — gets fingerprint segment
@@ -120,11 +139,13 @@ One Spring Boot app + PostgreSQL, organised as a modular monolith: **ingestion**
 - `wordsOf` — splits into word set
 
 ### `service/IssuePriorityService.java` — ranks by current impact
+
 - `currentBatchSequence` — latest completed sequence
 - `sortByCurrentImpact` — sorts issues in place
 - `comesFirst` — compares two issues
 
 ### `service/IssueService.java` — creates issues, queries issues
+
 - `createIssue` — creates new issue
 - `saveReport` — saves linked report
 - `updateIssueAfterReport` — updates counts and times
@@ -134,10 +155,12 @@ One Spring Boot app + PostgreSQL, organised as a modular monolith: **ingestion**
 - `part` — gets fingerprint segment
 
 ### `service/IssueStatusService.java` — updates issue statuses
+
 - `updateAllStatuses` — updates every issue
 - `statusFor` — decides one status
 
 ### `service/StackTraceFingerprintService.java` — builds report fingerprints
+
 - `fingerprintFor` — builds normalized fingerprint
 - `extractFrame` — strips file and line
 - `exceptionType` — simple exception name
