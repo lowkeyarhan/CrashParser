@@ -2,6 +2,7 @@ package com.inito.crashParser.modules.ingestion;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -17,16 +18,14 @@ public class IngestionService {
 
     private static final Logger log = LoggerFactory.getLogger(IngestionService.class);
 
-    private final IngestionRepo repo;
-    private final IngestionWorker worker;
-    private final Path uploadDir;
+    @Autowired
+    private IngestionRepo repo;
 
-    public IngestionService(IngestionRepo repo, IngestionWorker worker,
-            @Value("${app.upload-dir:uploads}") Path uploadDir) {
-        this.repo = repo;
-        this.worker = worker;
-        this.uploadDir = uploadDir;
-    }
+    @Autowired
+    private IngestionWorker worker;
+
+    @Value("${app.upload-dir:uploads}")
+    private Path uploadDir;
 
     public synchronized ImportBatch upload(MultipartFile file) {
         if (file == null || file.isEmpty()) {

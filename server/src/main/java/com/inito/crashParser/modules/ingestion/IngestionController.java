@@ -1,6 +1,7 @@
 package com.inito.crashParser.modules.ingestion;
 
 import com.inito.crashParser.modules.ingestion.dto.ImportBatchResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -22,13 +23,11 @@ import java.util.UUID;
 @RequestMapping("/api/imports")
 public class IngestionController {
 
-    private final IngestionService service;
-    private final IngestionRepo repo;
+    @Autowired
+    private IngestionService service;
 
-    public IngestionController(IngestionService service, IngestionRepo repo) {
-        this.service = service;
-        this.repo = repo;
-    }
+    @Autowired
+    private IngestionRepo repo;
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ImportBatchResponse> upload(@RequestParam("file") MultipartFile file) {

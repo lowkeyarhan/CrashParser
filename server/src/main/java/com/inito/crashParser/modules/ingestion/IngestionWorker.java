@@ -2,6 +2,7 @@ package com.inito.crashParser.modules.ingestion;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
@@ -16,11 +17,8 @@ public class IngestionWorker {
 
     private static final Logger log = LoggerFactory.getLogger(IngestionWorker.class);
 
-    private final IngestionRepo repo;
-
-    public IngestionWorker(IngestionRepo repo) {
-        this.repo = repo;
-    }
+    @Autowired
+    private IngestionRepo repo;
 
     @Async("importExecutor")
     public void process(UUID batchId) {

@@ -3,6 +3,7 @@ package com.inito.crashParser.modules.ingestion;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -29,7 +30,10 @@ class IngestionServiceTest {
             return b;
         });
 
-        IngestionService service = new IngestionService(repo, worker, uploadDir);
+        IngestionService service = new IngestionService();
+        ReflectionTestUtils.setField(service, "repo", repo);
+        ReflectionTestUtils.setField(service, "worker", worker);
+        ReflectionTestUtils.setField(service, "uploadDir", uploadDir);
         MockMultipartFile file = new MockMultipartFile(
                 "file", "reports-week1.txt", "text/plain",
                 "=== report r_1 ===\n".getBytes(StandardCharsets.UTF_8));
@@ -46,8 +50,7 @@ class IngestionServiceTest {
 
     @Test
     void uploadRejectsEmptyFile() {
-        IngestionService service = new IngestionService(
-                mock(IngestionRepo.class), mock(IngestionWorker.class), uploadDir);
+        IngestionService service = new IngestionService();
 
         assertThrows(IllegalArgumentException.class, () -> service.upload(
                 new MockMultipartFile("file", "empty.txt", "text/plain", new byte[0])));

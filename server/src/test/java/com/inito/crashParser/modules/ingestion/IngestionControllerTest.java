@@ -3,6 +3,7 @@ package com.inito.crashParser.modules.ingestion;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -25,7 +26,7 @@ class IngestionControllerTest {
         batch.setStatus(ImportStatus.QUEUED);
         when(service.upload(any())).thenReturn(batch);
 
-        IngestionController controller = new IngestionController(service, mock(IngestionRepo.class));
+        IngestionController controller = controllerWith(service, mock(IngestionRepo.class));
         var response = controller.upload(new MockMultipartFile(
                 "file", "week1.txt", "text/plain", "data".getBytes()));
 
@@ -36,8 +37,7 @@ class IngestionControllerTest {
 
     @Test
     void uploadRejectsNonTxtFile() {
-        IngestionController controller = new IngestionController(
-                mock(IngestionService.class), mock(IngestionRepo.class));
+        IngestionController controller = controllerWith(mock(IngestionService.class), mock(IngestionRepo.class));
 
         var ex = assertThrows(ResponseStatusException.class, () -> controller.upload(
                 new MockMultipartFile("file", "week1.csv", "text/csv", "data".getBytes())));
@@ -49,7 +49,7 @@ class IngestionControllerTest {
         IngestionRepo repo = mock(IngestionRepo.class);
         when(repo.findById(any())).thenReturn(Optional.empty());
 
-        IngestionController controller = new IngestionController(mock(IngestionService.class), repo);
+        IngestionController controller = controllerWith(mock(IngestionService.class), repo);
         var ex = assertThrows(ResponseStatusException.class, () -> controller.get(UUID.randomUUID()));
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
@@ -62,10 +62,17 @@ class IngestionControllerTest {
         batch.setSequenceNumber(3);
         when(repo.findAllByOrderBySequenceNumberDesc()).thenReturn(List.of(batch));
 
-        IngestionController controller = new IngestionController(mock(IngestionService.class), repo);
+        IngestionController controller = controllerWith(mock(IngestionService.class), repo);
         var result = controller.list();
 
         assertEquals(1, result.size());
         assertEquals(3L, result.get(0).getSequenceNumber());
+    }
+
+    private IngestionController controllerWith(IngestionService service, IngestionRepo repo) {
+        IngestionController controller = new IngestionController();
+        ReflectionTestUtils.setField(controller, "service", service);
+        ReflectionTestUtils.setField(controller, "repo", repo);
+        return controller;
     }
 }
