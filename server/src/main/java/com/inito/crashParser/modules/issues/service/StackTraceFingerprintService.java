@@ -100,7 +100,7 @@ public class StackTraceFingerprintService {
 
     // Checks if a frame belongs to the framework instead of the app itself.
     private boolean isFrameworkFrame(String frame) {
-        String[] prefixes = {"java.", "javax.", "kotlin.", "android.", "androidx.", "sun.", "jdk.", "com.sun."};
+        String[] prefixes = { "java.", "javax.", "kotlin.", "android.", "androidx.", "sun.", "jdk.", "com.sun." };
         for (String prefix : prefixes) {
             if (frame.startsWith(prefix)) {
                 return true;

@@ -3,6 +3,7 @@ package com.inito.crashParser.modules.ingestion.service;
 import com.inito.crashParser.modules.ingestion.IngestionRepo;
 import com.inito.crashParser.modules.ingestion.model.ImportBatch;
 import com.inito.crashParser.modules.ingestion.model.ImportStatus;
+import com.inito.crashParser.modules.issues.service.IssueGroupingService;
 import com.inito.crashParser.modules.reports.dto.ParsedCrashReportDTO;
 import com.inito.crashParser.modules.reports.dto.ReportProcessingResultDTO;
 import com.inito.crashParser.modules.reports.service.DeduplicationService;
@@ -40,6 +41,9 @@ public class IngestionWorker {
 
     @Autowired
     private DeduplicationService deduplicationService;
+
+    @Autowired
+    private IssueGroupingService groupingService;
 
     // Processes one queued batch in the background and marks it completed or
     // failed.
@@ -90,6 +94,7 @@ public class IngestionWorker {
             } else {
                 seenInCurrentFile.add(report.getReportId());
                 result.getValidReports().add(report);
+                groupingService.group(report, batch);
             }
         }
 

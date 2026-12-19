@@ -3,6 +3,7 @@ package com.inito.crashParser.modules.ingestion;
 import com.inito.crashParser.modules.ingestion.model.ImportBatch;
 import com.inito.crashParser.modules.ingestion.model.ImportStatus;
 import com.inito.crashParser.modules.ingestion.service.IngestionWorker;
+import com.inito.crashParser.modules.issues.service.IssueGroupingService;
 import com.inito.crashParser.modules.reports.CrashReportRepository;
 import com.inito.crashParser.modules.reports.dto.ParsedCrashReportDTO;
 import com.inito.crashParser.modules.reports.service.DeduplicationService;
@@ -60,6 +61,7 @@ class IngestionWorkerTest {
         ReflectionTestUtils.setField(worker, "parserService", parser);
         ReflectionTestUtils.setField(worker, "validationService", validation);
         ReflectionTestUtils.setField(worker, "deduplicationService", dedup);
+        ReflectionTestUtils.setField(worker, "groupingService", mock(IssueGroupingService.class));
 
         worker.process(batch.getId());
 
