@@ -3,4 +3,5 @@ spring:
     name: crashParser
 
 app:
+  # Folder where uploaded weekly files are saved on disk (relative to where the app is started from)
   upload-dir: uploads
