@@ -90,7 +90,16 @@ export SPRING_JPA_HIBERNATE_DDL_AUTO=update
 
 `ddl-auto=update` is a local-development convenience only. The repository does not yet include Flyway migrations; add migrations and use schema validation before treating the project as production-ready.
 
-### Run tests and start the server
+### Quick local demo without PostgreSQL
+
+If PostgreSQL is not installed, run the backend with the local H2 profile (file database under `server/data/`):
+
+```bash
+cd server
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+### Run tests and start the server with PostgreSQL
 
 ```bash
 cd server
@@ -98,7 +107,21 @@ cd server
 ./mvnw spring-boot:run
 ```
 
+Tests use an in-memory H2 database, so `./mvnw test` works without PostgreSQL.
+
 The API uses the default Spring Boot port, `8080`. Interactive API documentation (Swagger UI) is available at `http://localhost:8080/swagger-ui.html` once the server is running.
+
+### Start the React frontend
+
+```bash
+cd client
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. The Vite dev server proxies `/api` requests to the backend on port `8080`. The page lets you upload weekly `.txt` files, watch batch progress, browse ranked issues by status, inspect an issue's details and reports, and reset all data.
+
+Security notes and fixes are listed in [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md).
 
 ### Upload a file
 
@@ -122,6 +145,7 @@ Import the weekly files **in chronological order**. The single-thread worker ser
 - [Assignment requirements and acceptance checklist](docs/REQUIREMENTS.md)
 - [Architecture, data flow and trade-offs](docs/ARCHITECTURE.md)
 - [Current implementation audit and missing work](docs/CURRENT_STATE_AUDIT.md)
+- [Security audit and fixes](docs/SECURITY_AUDIT.md)
 - [AI coding-agent handoff](docs/AI_AGENT_HANDOFF.md)
 - [Design decisions for the Inito evaluation](DESIGN.md)
 
