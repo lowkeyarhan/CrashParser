@@ -4,8 +4,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.inito.crashParser.modules.ingestion.IngestionRepo;
 import com.inito.crashParser.modules.ingestion.model.ImportBatch;
@@ -69,11 +72,17 @@ public class IngestionService {
     }
 
     // Deletes all imported state so evaluation can start again from zero.
-    public void reset() {
-        deleteUploadedFiles();
+    @Transactional
+    public synchronized void reset() {
+        boolean busy = repo.existsByStatusIn(List.of(ImportStatus.QUEUED, ImportStatus.PROCESSING));
+        if (busy) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Wait for all running imports to finish before resetting");
+        }
         crashReportRepo.deleteAll();
         issueRepo.deleteAll();
         repo.deleteAll();
+        deleteUploadedFiles();
     }
 
     // Deletes every file saved in the upload folder.
@@ -92,7 +101,7 @@ public class IngestionService {
 
     // Writes the uploaded file into the upload folder and returns its path.
     private Path storeFile(MultipartFile file, String safeName) {
-        Path stored = uploadDir.resolve(UUID.randomUUID() + "-" + safeName).toAbsolutePath();
+        Path stored = uploadDir.toAbsolutePath().normalize().resolve(UUID.randomUUID() + "-" + safeName);
 
         try {
             Files.createDirectories(uploadDir);
@@ -114,9 +123,21 @@ public class IngestionService {
         return repo.saveAndFlush(batch);
     }
 
-    // Returns only the plain file name from the upload, without any folder path.
+    // Keeps only a short, safe file name: no folders, no hidden files, no special characters.
     private String safeFileName(MultipartFile file) {
-        String original = file.getOriginalFilename() == null ? "upload.txt" : file.getOriginalFilename();
-        return Path.of(original).getFileName().toString();
+        String name = file.getOriginalFilename() == null ? "upload.txt" : file.getOriginalFilename();
+        int slash = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
+        if (slash >= 0) {
+            name = name.substring(slash + 1);
+        }
+        name = name.replaceAll("[^A-Za-z0-9._-]", "_");
+        name = name.replaceAll("^\\.+", "");
+        if (name.isEmpty()) {
+            name = "upload.txt";
+        }
+        if (name.length() > 100) {
+            name = name.substring(name.length() - 100);
+        }
+        return name;
     }
 }

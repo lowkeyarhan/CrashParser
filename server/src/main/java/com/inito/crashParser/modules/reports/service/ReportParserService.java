@@ -10,36 +10,37 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 @Service
 public class ReportParserService {
 
-    // Reads the file and splits it into individual parsed reports.
+    // Reads the file line by line and splits it into individual parsed reports.
     public List<ParsedCrashReportDTO> parse(Path filePath) throws IOException {
-        List<String> lines = Files.readAllLines(filePath);
-
         List<ParsedCrashReportDTO> reports = new ArrayList<>();
         ParsedCrashReportDTO current = null;
         StringBuilder stackTrace = new StringBuilder();
         boolean inStackTrace = false;
 
-        for (String line : lines) {
-            if (line.trim().startsWith("=== report")) {
-                if (current != null) {
-                    finishReport(current, stackTrace);
-                    reports.add(current);
+        try (Stream<String> lines = Files.lines(filePath)) {
+            for (String line : (Iterable<String>) lines::iterator) {
+                if (line.trim().startsWith("=== report")) {
+                    if (current != null) {
+                        finishReport(current, stackTrace);
+                        reports.add(current);
+                    }
+                    current = new ParsedCrashReportDTO();
+                    current.setReportId(extractReportId(line));
+                    stackTrace = new StringBuilder();
+                    inStackTrace = false;
+                } else if (current == null) {
+                    continue;
+                } else if (!inStackTrace && !line.isBlank() && isFieldLine(line)) {
+                    setField(current, line);
+                } else {
+                    inStackTrace = true;
+                    stackTrace.append(line).append("\n");
                 }
-                current = new ParsedCrashReportDTO();
-                current.setReportId(extractReportId(line));
-                stackTrace = new StringBuilder();
-                inStackTrace = false;
-            } else if (current == null) {
-                continue;
-            } else if (!inStackTrace && !line.isBlank() && isFieldLine(line)) {
-                setField(current, line);
-            } else {
-                inStackTrace = true;
-                stackTrace.append(line).append("\n");
             }
         }
 

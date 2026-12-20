@@ -18,6 +18,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.HashSet;
@@ -78,7 +79,7 @@ public class IngestionWorker {
         } catch (Exception e) {
             log.error("Import #{} failed", batch.getSequenceNumber(), e);
             batch.setStatus(ImportStatus.FAILED);
-            batch.setErrorMessage(e.toString());
+            batch.setErrorMessage("Import processing failed. Check the server logs for details.");
         }
 
         batch.setTotalReports(result.getTotalReports());
@@ -87,6 +88,19 @@ public class IngestionWorker {
         batch.setInvalidReports(result.getInvalidReports());
         batch.setCompletedAt(Instant.now());
         repo.save(batch);
+        deleteStoredFile(batch.getStoragePath());
+    }
+
+    // Removes the uploaded .txt file once the batch is finished, success or failure.
+    private void deleteStoredFile(String storagePath) {
+        if (storagePath == null || storagePath.isBlank()) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(Path.of(storagePath));
+        } catch (IOException e) {
+            log.warn("Could not delete stored file {}", storagePath, e);
+        }
     }
 
     // Parses, validates and de-duplicates the reports in one uploaded file.

@@ -37,8 +37,8 @@ public class IssueController {
     @Operation(summary = "Get issue detail with its reports")
     @GetMapping("/{id}")
     public IssueDetailDTO get(@PathVariable UUID id,
-                              @RequestParam(defaultValue = "0") int page,
-                              @RequestParam(defaultValue = "50") int size) {
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
         Optional<IssueDetailDTO> found = issueService.getIssueDetail(id, page, size);
         if (found.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Issue not found");

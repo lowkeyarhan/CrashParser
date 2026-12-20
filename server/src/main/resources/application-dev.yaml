@@ -1,0 +1,10 @@
+# Local demo profile: run with --spring.profiles.active=dev to use a file-based H2 database.
+spring:
+  datasource:
+    url: jdbc:h2:file:./data/crashparser
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update

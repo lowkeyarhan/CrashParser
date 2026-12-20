@@ -13,8 +13,10 @@ import com.inito.crashParser.modules.reports.service.ReportValidationService;
 
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
@@ -27,12 +29,18 @@ import static org.mockito.Mockito.*;
 
 class IngestionWorkerTest {
 
+    @TempDir
+    Path uploadDir;
+
     @Test
     void countsValidDuplicateAndInvalidReports() throws Exception {
+        Path storedFile = uploadDir.resolve("week2.txt");
+        Files.writeString(storedFile, "data");
+
         ImportBatch batch = new ImportBatch();
         batch.setId(UUID.randomUUID());
         batch.setFilename("week2.txt");
-        batch.setStoragePath("unused.txt");
+        batch.setStoragePath(storedFile.toString());
 
         IngestionRepo ingestionRepo = mock(IngestionRepo.class);
         when(ingestionRepo.findById(batch.getId())).thenReturn(Optional.of(batch));
@@ -72,6 +80,7 @@ class IngestionWorkerTest {
         assertEquals(1, batch.getAddedReports());
         assertEquals(2, batch.getDuplicateReports());
         assertEquals(1, batch.getInvalidReports());
+        assertFalse(Files.exists(storedFile));
     }
 
     private ParsedCrashReportDTO report(String reportId) {

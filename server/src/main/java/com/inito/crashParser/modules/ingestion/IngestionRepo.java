@@ -25,4 +25,7 @@ public interface IngestionRepo extends JpaRepository<ImportBatch, UUID> {
     // Returns the latest completed batch before the given sequence number.
     Optional<ImportBatch> findTopByStatusAndSequenceNumberLessThanOrderBySequenceNumberDesc(ImportStatus status,
             long sequenceNumber);
+
+    // Checks if any batch is still waiting or being processed.
+    boolean existsByStatusIn(List<ImportStatus> statuses);
 }

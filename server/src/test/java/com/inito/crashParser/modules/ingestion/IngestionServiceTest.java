@@ -79,6 +79,35 @@ class IngestionServiceTest {
     }
 
     @Test
+    void uploadSanitizesUnsafeFilename() {
+        IngestionRepo repo = mock(IngestionRepo.class);
+        IngestionWorker worker = mock(IngestionWorker.class);
+        when(repo.saveAndFlush(any(ImportBatch.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        IngestionService service = new IngestionService();
+        ReflectionTestUtils.setField(service, "repo", repo);
+        ReflectionTestUtils.setField(service, "worker", worker);
+        ReflectionTestUtils.setField(service, "uploadDir", uploadDir);
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "../../evil name<script>.txt", "text/plain", "data".getBytes(StandardCharsets.UTF_8));
+
+        ImportBatch batch = service.upload(file);
+
+        assertEquals("evil_name_script_.txt", batch.getFilename());
+        assertTrue(Path.of(batch.getStoragePath()).startsWith(uploadDir.toAbsolutePath().normalize()));
+    }
+
+    @Test
+    void resetIsRejectedWhileAnImportIsRunning() {
+        IngestionRepo repo = mock(IngestionRepo.class);
+        when(repo.existsByStatusIn(any())).thenReturn(true);
+        IngestionService service = new IngestionService();
+        ReflectionTestUtils.setField(service, "repo", repo);
+
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, service::reset);
+    }
+
+    @Test
     void uploadRejectsEmptyFile() {
         IngestionService service = new IngestionService();
 

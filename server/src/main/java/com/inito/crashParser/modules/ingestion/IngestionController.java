@@ -29,6 +29,9 @@ import java.util.UUID;
 @Tag(name = "Imports", description = "Upload files and check import batches")
 public class IngestionController {
 
+    // Same limit as the multipart configuration, checked here for clearer errors.
+    private static final long MAX_UPLOAD_BYTES = 10L * 1024 * 1024;
+
     @Autowired
     private IngestionService service;
 
@@ -38,6 +41,9 @@ public class IngestionController {
     public ResponseEntity<ImportBatchResponse> upload(@RequestParam("file") MultipartFile file) {
         if (file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Uploaded file is empty");
+        }
+        if (file.getSize() > MAX_UPLOAD_BYTES) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "Uploaded file is too large (max 10MB)");
         }
 
         String filename = file.getOriginalFilename() == null ? "" : file.getOriginalFilename();

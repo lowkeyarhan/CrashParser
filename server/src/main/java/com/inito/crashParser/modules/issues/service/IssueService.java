@@ -110,7 +110,10 @@ public class IssueService {
         }
         Issue issue = found.get();
 
-        Page<CrashReport> reportsPage = crashReportRepo.findByIssue_Id(issueId, PageRequest.of(page, size));
+        // Clamp paging values so huge or negative inputs cannot overload the server or crash.
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 200);
+        Page<CrashReport> reportsPage = crashReportRepo.findByIssue_Id(issueId, PageRequest.of(safePage, safeSize));
         List<CrashReportResponseDTO> reports = new ArrayList<>();
         for (CrashReport report : reportsPage.getContent()) {
             reports.add(new CrashReportResponseDTO(report));
@@ -134,6 +137,9 @@ public class IssueService {
         String message = part(parts, 1);
 
         String title = message.isEmpty() ? rootException : rootException + ": " + message;
+        if (title.isBlank()) {
+            title = "Unknown error";
+        }
         if (title.length() > 255) {
             title = title.substring(0, 255);
         }
