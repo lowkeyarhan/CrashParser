@@ -25,10 +25,22 @@ public class CrashReportResponseDTO {
         this.reportId = report.getReportId();
         this.timestamp = report.getTimestamp();
         this.release = report.getRelease();
-        this.userId = report.getUserId();
+        this.userId = maskUserId(report.getUserId());
         this.device = report.getDevice();
         this.crashed = report.isCrashed();
         this.stackTrace = report.getStackTrace();
         this.fingerprint = report.getFingerprint();
+    }
+
+    // Hides most of the user identifier from API clients; counts still use the full
+    // id in the database.
+    private static String maskUserId(String userId) {
+        if (userId == null || userId.isBlank()) {
+            return null;
+        }
+        if (userId.length() <= 2) {
+            return "***";
+        }
+        return userId.substring(0, 2) + "***";
     }
 }
